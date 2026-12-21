@@ -42,8 +42,10 @@ ESP SDR then offers to reinstall it from that file with one press of A.
 
 1. On the POOM: THE BEAST > **ESP SDR** > A to start. The screen changes to
    "THE BEAST: ESP SDR".
-2. Plug the POOM into the computer, open https://espargos.net/espsdr/app/ in
-   Chrome (Web Serial), press Connect and pick the POOM's USB port.
+2. Plug the POOM into the computer and open **POOM SDR Viewer**, the desktop
+   app in [`poom-sdr-viewer/`](poom-sdr-viewer/) (Mac, Windows and Linux; see its
+   README to install it). Press Connect. The ESPARGOS website viewer
+   (https://espargos.net/espsdr/app/ in Chrome) also still works.
 3. To go back: hold **B** for 1 second (or LEFT + A + B for 2 seconds). Any
    restart or power cycle also returns to POOM, which reopens THE BEAST.
 
@@ -55,6 +57,7 @@ would overwrite POOM with plain ESP-SDR. The viewer page is fine.
 | Path | What it is |
 | --- | --- |
 | `flash-mac.sh` | Flashes everything below from a Mac. |
+| `poom-sdr-viewer/` | POOM SDR Viewer, the desktop app for seeing what ESP SDR receives (Mac, Windows, Linux). |
 | `firmware/` | Built images and `flash_args` (POOM at `0xa0000`, ESP SDR at `0x440000`). |
 | `sd-card/apps/ESP_SDR.bin` | Copy to the SD card's `/apps` folder. |
 | `the_poom/` | POOM source ([The-POOM/the_poom](https://github.com/The-POOM/the_poom) at `23b9b1f`, with submodules) plus the ESP SDR entry. See `the_poom/docs/BEAST_ESP_SDR.md`. |
@@ -93,6 +96,7 @@ POOM yet.
 - ESP-SDR is GPL-3.0-or-later (`esp-sdr/LICENSE`). Its modified source is in
   `esp-sdr/`; keep it with the binary if you share `esp_sdr.bin`. ESP-DSP keeps
   its own license (`esp-sdr/components/esp-dsp/LICENSE`).
+- POOM SDR Viewer is GPL-3.0-or-later (`poom-sdr-viewer/LICENSE`).
 - POOM files carry MIT SPDX headers; bundled third-party code in
   `the_poom/third-party/` keeps its own licenses. The two images are separate
   programs.

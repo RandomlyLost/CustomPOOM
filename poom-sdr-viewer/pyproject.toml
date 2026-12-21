@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "poom-sdr-viewer"
+version = "1.0.0"
+description = "Desktop viewer for ESP SDR running on the POOM (ESP32-C5)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "PySide6-Essentials>=6.5",
+    "pyqtgraph>=0.13.3",
+    "pyserial>=3.5",
+    "numpy>=1.21",
+]
+
+[project.gui-scripts]
+poom-sdr-viewer = "poom_sdr.__main__:run"
+
+[tool.setuptools]
+packages = ["poom_sdr"]
