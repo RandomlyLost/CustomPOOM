@@ -1,0 +1,6 @@
+--flash-mode dio --flash-freq 80m --flash-size 8MB
+0x2000 bootloader.bin
+0x8000 partition-table.bin
+0x1d000 ota_data_initial.bin
+0xa0000 poom.bin
+0x440000 esp_sdr.bin

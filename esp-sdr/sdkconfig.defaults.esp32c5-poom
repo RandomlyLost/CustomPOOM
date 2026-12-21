@@ -1,0 +1,11 @@
+# THE BEAST > ESP SDR: ESP-SDR built for the POOM launcher (ESP32-C5, 8 MB flash).
+# Layer after sdkconfig.defaults and sdkconfig.defaults.esp32c5:
+#   idf.py -B build-poom -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-poom/sdkconfig \
+#     "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32c5;sdkconfig.defaults.esp32c5-poom" build
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESP_SDR_POOM_BEAST=y
+# USB only: leave GPIO11/12 alone on the POOM board.
+# CONFIG_ESP_SDR_UART_ENABLED is not set
+# Never read or write POOM's NVS (Wi-Fi settings and PHY calibration).
+# CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE is not set
+# CONFIG_ESP_WIFI_NVS_ENABLED is not set

@@ -1,0 +1,458 @@
+diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
+index bb82010..d71b976 100644
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -65,6 +65,15 @@ if(IDF_TARGET STREQUAL "esp32c61" OR IDF_TARGET STREQUAL "esp32s31")
+     list(APPEND sources "common/burst_gain_table.c")
+ endif()
+ 
++# THE BEAST > ESP SDR: build for the POOM launcher (see poom/poom_beast.h).
++# Requirements cannot depend on Kconfig values (early expansion), so the I2C
++# driver is always listed; the sources only build in the POOM configuration.
++list(APPEND target_includes "poom")
++list(APPEND dependencies esp_driver_i2c heap)
++if(CONFIG_ESP_SDR_POOM_BEAST)
++    list(APPEND sources "poom/poom_beast.c" "poom/poom_beast_font.c")
++endif()
++
+ idf_component_register(SRCS "${receiver}" ${sources}
+     LDFRAGMENTS ${fragments}
+     PRIV_INCLUDE_DIRS "common" ${target_includes} "diagnostics"
+diff --git a/main/Kconfig.projbuild b/main/Kconfig.projbuild
+index a259644..2233b94 100644
+--- a/main/Kconfig.projbuild
++++ b/main/Kconfig.projbuild
+@@ -55,3 +55,17 @@ menu "ESP-SDR transport"
+         default 44
+ 
+ endmenu
++
++menu "POOM launcher (THE BEAST)"
++
++    config ESP_SDR_POOM_BEAST
++        bool "Build as THE BEAST > ESP SDR for the POOM ESP32-C5"
++        depends on IDF_TARGET_ESP32C5
++        default n
++        help
++            Build this firmware to run from the POOM launcher's ota_1 slot.
++            It draws a status screen on POOM's OLED, returns to POOM when B
++            is held, keeps POOM's board pins out of GPIO control and leaves
++            POOM's NVS untouched. Use sdkconfig.defaults.esp32c5-poom.
++
++endmenu
+diff --git a/main/common/burst_gpio.c b/main/common/burst_gpio.c
+index b926e96..c90296b 100644
+--- a/main/common/burst_gpio.c
++++ b/main/common/burst_gpio.c
+@@ -1,5 +1,6 @@
+ #include "burst_gpio.h"
+ #include "burst_serial.h"
++#include "poom_beast.h"
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <string.h>
+@@ -49,6 +50,10 @@ static uint64_t excluded_pins(void) {
+ #endif
+ #if CONFIG_ESP_SDR_UART_ENABLED
+     mask |= PIN(CONFIG_ESP_SDR_UART_TX_PIN) | PIN(CONFIG_ESP_SDR_UART_RX_PIN);
++#endif
++#if CONFIG_ESP_SDR_POOM_BEAST
++    /* POOM's buttons must stay readable inputs for its exit watcher. */
++    mask |= poom_beast_reserved_pins();
+ #endif
+     return mask;
+ }
+diff --git a/main/families/c5_c6_c61/receiver.c b/main/families/c5_c6_c61/receiver.c
+index e083dfa..80cdebc 100644
+--- a/main/families/c5_c6_c61/receiver.c
++++ b/main/families/c5_c6_c61/receiver.c
+@@ -16,6 +16,7 @@
+ #include "freertos/task.h"
+ #include "heap_memory_layout.h"
+ #include "nvs_flash.h"
++#include "poom_beast.h"
+ #include "soc/soc.h"
+ #include "riscv/rv_utils.h"
+ #include "hal/usb_serial_jtag_ll.h"
+@@ -279,12 +280,18 @@ static void handle_command(char *line);
+ void app_main(void) {
+ 
+     esp_log_level_set("*", ESP_LOG_NONE);
++#if CONFIG_ESP_SDR_POOM_BEAST
++    /* Running from the POOM launcher: never touch POOM's NVS (no erase, and
++     * Wi-Fi/PHY storage are disabled in sdkconfig.defaults.esp32c5-poom). */
++    poom_beast_start();
++#else
+     esp_err_t e = nvs_flash_init();
+     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+         ESP_ERROR_CHECK(nvs_flash_erase());
+         e = nvs_flash_init();
+     }
+     ESP_ERROR_CHECK(e);
++#endif
+     usb_serial_jtag_driver_config_t usb = {.tx_buffer_size = 512, .rx_buffer_size = 512};
+     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
+     ESP_ERROR_CHECK(esp_event_loop_create_default());
+diff --git a/main/poom/poom_beast.c b/main/poom/poom_beast.c
+new file mode 100644
+index 0000000..048a462
+--- /dev/null
++++ b/main/poom/poom_beast.c
+@@ -0,0 +1,196 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//
++// POOM integration for ESP-SDR ("THE BEAST > ESP SDR"). See poom_beast.h.
++
++#include "poom_beast.h"
++
++#if CONFIG_ESP_SDR_POOM_BEAST
++
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++#include "driver/gpio.h"
++#include "driver/i2c_master.h"
++#include "esp_system.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++#include "heap_memory_layout.h"
++
++#if !CONFIG_IDF_TARGET_ESP32C5
++#error "The POOM build of ESP-SDR targets the POOM ESP32-C5 board"
++#endif
++
++/* POOM ESP32-C5 board pins (the_poom/board/include/bsp_pong.h). */
++#define POOM_I2C_SCL_PIN  1
++#define POOM_I2C_SDA_PIN  0
++#define POOM_I2C_FREQ_HZ  100000
++#define POOM_OLED_ADDR    0x3C
++#define POOM_PIN_MISO     8
++#define POOM_PIN_MOSI     4
++#define POOM_PIN_CLK      6
++#define POOM_PIN_CS       5
++#define POOM_PIN_WS2812   27
++#define POOM_PIN_A        28
++#define POOM_PIN_B        9
++#define POOM_PIN_LEFT     3
++#define POOM_PIN_RIGHT    23
++#define POOM_PIN_UP       7
++#define POOM_PIN_DOWN     24
++#define POOM_PIN_BUZZER   26
++#define POOM_PIN_INT_NFC  2
++#define POOM_PIN_IR_TX    25
++#define POOM_PIN_IR_RX    10
++
++/* Hold B this long to return to POOM. */
++#define POOM_EXIT_HOLD_MS 1000
++#define POOM_EXIT_POLL_MS 50
++
++/* POOM's LP-core exit watcher runs from this LP RAM window while ESP-SDR owns
++ * the HP core (the_poom/modules/poom_lp_exit_watcher). Keep the heap off it. */
++SOC_RESERVE_MEMORY_REGION(0x50003E00, 0x50003FC0, poom_lpw_window);
++
++#define POOM_BIT(n) (UINT64_C(1) << (n))
++
++extern const uint8_t poom_beast_font5x7[];
++
++static i2c_master_dev_handle_t s_oled;
++
++static const uint8_t s_buttons[] = {
++    POOM_PIN_A, POOM_PIN_B, POOM_PIN_LEFT, POOM_PIN_RIGHT, POOM_PIN_UP, POOM_PIN_DOWN,
++};
++
++uint64_t poom_beast_reserved_pins(void) {
++    uint64_t mask = POOM_BIT(POOM_I2C_SCL_PIN) | POOM_BIT(POOM_I2C_SDA_PIN) | POOM_BIT(POOM_PIN_MISO) |
++                    POOM_BIT(POOM_PIN_MOSI) | POOM_BIT(POOM_PIN_CLK) | POOM_BIT(POOM_PIN_CS) | POOM_BIT(POOM_PIN_WS2812) |
++                    POOM_BIT(POOM_PIN_BUZZER) | POOM_BIT(POOM_PIN_INT_NFC) | POOM_BIT(POOM_PIN_IR_TX) |
++                    POOM_BIT(POOM_PIN_IR_RX);
++    for (size_t i = 0; i < sizeof(s_buttons); ++i) mask |= POOM_BIT(s_buttons[i]);
++    return mask;
++}
++
++static void buttons_init(void) {
++    uint64_t mask = 0;
++    for (size_t i = 0; i < sizeof(s_buttons); ++i) mask |= POOM_BIT(s_buttons[i]);
++    const gpio_config_t config = {
++        .pin_bit_mask = mask,
++        .mode = GPIO_MODE_INPUT,
++        .pull_up_en = GPIO_PULLUP_ENABLE,
++        .pull_down_en = GPIO_PULLDOWN_DISABLE,
++        .intr_type = GPIO_INTR_DISABLE,
++    };
++    (void)gpio_config(&config);
++}
++
++/* ---- SH1106 128x64 OLED, same init sequence as POOM's oled driver ---- */
++
++static bool oled_init(void) {
++    i2c_master_bus_handle_t bus;
++    const i2c_master_bus_config_t bus_config = {
++        .i2c_port = 0,
++        .sda_io_num = POOM_I2C_SDA_PIN,
++        .scl_io_num = POOM_I2C_SCL_PIN,
++        .clk_source = I2C_CLK_SRC_DEFAULT,
++        .glitch_ignore_cnt = 7,
++        .flags.enable_internal_pullup = true,
++    };
++    if (i2c_new_master_bus(&bus_config, &bus) != ESP_OK) return false;
++    const i2c_device_config_t dev_config = {
++        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
++        .device_address = POOM_OLED_ADDR,
++        .scl_speed_hz = POOM_I2C_FREQ_HZ,
++    };
++    if (i2c_master_bus_add_device(bus, &dev_config, &s_oled) != ESP_OK) return false;
++    static const uint8_t init_seq[] = {
++        0x00,       /* command stream */
++        0xAE,       /* display off */
++        0xA8, 0x3F, /* multiplex 64 */
++        0xD3, 0x00, /* display offset */
++        0x40,       /* start line 0 */
++        0xA1,       /* segment remap */
++        0xC8,       /* COM scan direction */
++        0xD5, 0x80, /* clock divide */
++        0xDA, 0x12, /* COM pins */
++        0x81, 0xFF, /* contrast */
++        0xA4,       /* display RAM */
++        0xDB, 0x40, /* VCOMH */
++        0x20, 0x02, /* page addressing */
++        0x00, 0x10, /* column 0 */
++        0x8D, 0x14, /* charge pump on */
++        0x2E,       /* no scroll */
++        0xA6,       /* normal colours */
++        0xAF,       /* display on */
++    };
++    return i2c_master_transmit(s_oled, init_seq, sizeof(init_seq), 100) == ESP_OK;
++}
++
++/* Draws one 8-pixel text row (21 characters of 6 px). */
++static void oled_line(uint8_t page, const char *text, bool inverted) {
++    uint8_t buf[1 + 128];
++    memset(buf, 0, sizeof(buf));
++    buf[0] = 0x40; /* data stream */
++    size_t col = 1;
++    for (const char *c = text; *c && col + 6 <= sizeof(buf); ++c) {
++        unsigned ch = (unsigned char)*c;
++        if (ch < 0x20 || ch > 0x7E) ch = '?';
++        memcpy(&buf[col], &poom_beast_font5x7[(ch - 0x20) * 5], 5);
++        col += 6;
++    }
++    if (inverted)
++        for (size_t i = 1; i < sizeof(buf); ++i) buf[i] = (uint8_t)~buf[i];
++    /* SH1106 RAM is 132 columns wide; the visible area starts at column 2. */
++    const uint8_t pos[] = {0x00, (uint8_t)(0xB0 | page), 0x02, 0x10};
++    if (i2c_master_transmit(s_oled, pos, sizeof(pos), 100) != ESP_OK) return;
++    (void)i2c_master_transmit(s_oled, buf, sizeof(buf), 100);
++}
++
++static void oled_screen(const char *const lines[8]) {
++    if (!s_oled) return;
++    for (uint8_t page = 0; page < 8; ++page) oled_line(page, lines[page] ? lines[page] : "", page == 0);
++}
++
++static const char *const s_running_screen[8] = {
++    "  THE BEAST: ESP SDR ",
++    "",
++    "Plug USB into a",
++    "computer, then open",
++    "espargos.net/espsdr/",
++    "app in Chrome.",
++    "",
++    "Hold B: back to POOM",
++};
++
++static const char *const s_leaving_screen[8] = {
++    "  THE BEAST: ESP SDR ",
++    "",
++    "",
++    "  Back to POOM...",
++    "",
++    "",
++    "",
++    "",
++};
++
++static void exit_task(void *arg) {
++    (void)arg;
++    uint32_t held_ms = 0;
++    for (;;) {
++        vTaskDelay(pdMS_TO_TICKS(POOM_EXIT_POLL_MS));
++        held_ms = gpio_get_level(POOM_PIN_B) == 0 ? held_ms + POOM_EXIT_POLL_MS : 0;
++        if (held_ms < POOM_EXIT_HOLD_MS) continue;
++        oled_screen(s_leaving_screen);
++        /* Wait (briefly) for B to be released so POOM does not see the press. */
++        for (int i = 0; i < 60 && gpio_get_level(POOM_PIN_B) == 0; ++i) vTaskDelay(pdMS_TO_TICKS(50));
++        /* The POOM bootloader already re-armed ota_0, so a restart returns to POOM. */
++        esp_restart();
++    }
++}
++
++void poom_beast_start(void) {
++    buttons_init();
++    if (!oled_init()) s_oled = NULL;
++    oled_screen(s_running_screen);
++    (void)xTaskCreate(exit_task, "poom_exit", 3072, NULL, 5, NULL);
++}
++
++#endif /* CONFIG_ESP_SDR_POOM_BEAST */
+diff --git a/main/poom/poom_beast.h b/main/poom/poom_beast.h
+new file mode 100644
+index 0000000..bf446aa
+--- /dev/null
++++ b/main/poom/poom_beast.h
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//
++// POOM integration for ESP-SDR ("THE BEAST > ESP SDR").
++//
++// When CONFIG_ESP_SDR_POOM_BEAST is set, this firmware is built to run from the
++// POOM launcher's ota_1 slot on the POOM ESP32-C5 board:
++//  - the OLED shows how to use the SDR and how to leave it,
++//  - holding B returns to POOM (the POOM bootloader makes this boot one-shot),
++//  - POOM's button, display, SD, LED, buzzer, NFC and IR pins are kept out of
++//    the GPIO protocol command, and the buttons stay readable so POOM's
++//    LP-core exit watcher (LEFT + A + B for 2 s) keeps working,
++//  - the LP RAM window used by that watcher is kept out of the heap.
++
++#pragma once
++
++#include <stdint.h>
++
++#include "sdkconfig.h"
++
++#if CONFIG_ESP_SDR_POOM_BEAST
++
++/** Configures POOM's buttons, draws the status screen and starts the exit-button task. */
++void poom_beast_start(void);
++
++/** GPIO bit mask of POOM board pins that ESP-SDR must never reconfigure. */
++uint64_t poom_beast_reserved_pins(void);
++
++#endif
+diff --git a/main/poom/poom_beast_font.c b/main/poom/poom_beast_font.c
+new file mode 100644
+index 0000000..c1ac3e9
+--- /dev/null
++++ b/main/poom/poom_beast_font.c
+@@ -0,0 +1,104 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++// 5x7 font copied from THE POOM (modules/poom_arduboy_display/poom_arduboy_font5x7.c),
++// which notes it is the classic Adafruit GFX / Arduboy table. 5 bytes per glyph from ASCII 0x20.
++
++#include <stdint.h>
++
++const uint8_t poom_beast_font5x7[] = {
++    0x00,0x00,0x00,0x00,0x00, // 0x20 ' '
++    0x00,0x00,0x5F,0x00,0x00, // 0x21 '!'
++    0x00,0x07,0x00,0x07,0x00, // 0x22 '"'
++    0x14,0x7F,0x14,0x7F,0x14, // 0x23 '#'
++    0x24,0x2A,0x7F,0x2A,0x12, // 0x24 '$'
++    0x23,0x13,0x08,0x64,0x62, // 0x25 '%'
++    0x36,0x49,0x55,0x22,0x50, // 0x26 '&'
++    0x00,0x05,0x03,0x00,0x00, // 0x27 '\''
++    0x00,0x1C,0x22,0x41,0x00, // 0x28 '('
++    0x00,0x41,0x22,0x1C,0x00, // 0x29 ')'
++    0x14,0x08,0x3E,0x08,0x14, // 0x2A '*'
++    0x08,0x08,0x3E,0x08,0x08, // 0x2B '+'
++    0x00,0x50,0x30,0x00,0x00, // 0x2C ','
++    0x08,0x08,0x08,0x08,0x08, // 0x2D '-'
++    0x00,0x60,0x60,0x00,0x00, // 0x2E '.'
++    0x20,0x10,0x08,0x04,0x02, // 0x2F '/'
++    0x3E,0x51,0x49,0x45,0x3E, // 0x30 '0'
++    0x00,0x42,0x7F,0x40,0x00, // 0x31 '1'
++    0x42,0x61,0x51,0x49,0x46, // 0x32 '2'
++    0x21,0x41,0x45,0x4B,0x31, // 0x33 '3'
++    0x18,0x14,0x12,0x7F,0x10, // 0x34 '4'
++    0x27,0x45,0x45,0x45,0x39, // 0x35 '5'
++    0x3C,0x4A,0x49,0x49,0x30, // 0x36 '6'
++    0x01,0x71,0x09,0x05,0x03, // 0x37 '7'
++    0x36,0x49,0x49,0x49,0x36, // 0x38 '8'
++    0x06,0x49,0x49,0x29,0x1E, // 0x39 '9'
++    0x00,0x36,0x36,0x00,0x00, // 0x3A ':'
++    0x00,0x56,0x36,0x00,0x00, // 0x3B ';'
++    0x08,0x14,0x22,0x41,0x00, // 0x3C '<'
++    0x14,0x14,0x14,0x14,0x14, // 0x3D '='
++    0x00,0x41,0x22,0x14,0x08, // 0x3E '>'
++    0x02,0x01,0x51,0x09,0x06, // 0x3F '?'
++    0x32,0x49,0x79,0x41,0x3E, // 0x40 '@'
++    0x7E,0x11,0x11,0x11,0x7E, // 0x41 'A'
++    0x7F,0x49,0x49,0x49,0x36, // 0x42 'B'
++    0x3E,0x41,0x41,0x41,0x22, // 0x43 'C'
++    0x7F,0x41,0x41,0x22,0x1C, // 0x44 'D'
++    0x7F,0x49,0x49,0x49,0x41, // 0x45 'E'
++    0x7F,0x09,0x09,0x09,0x01, // 0x46 'F'
++    0x3E,0x41,0x49,0x49,0x7A, // 0x47 'G'
++    0x7F,0x08,0x08,0x08,0x7F, // 0x48 'H'
++    0x00,0x41,0x7F,0x41,0x00, // 0x49 'I'
++    0x20,0x40,0x41,0x3F,0x01, // 0x4A 'J'
++    0x7F,0x08,0x14,0x22,0x41, // 0x4B 'K'
++    0x7F,0x40,0x40,0x40,0x40, // 0x4C 'L'
++    0x7F,0x02,0x0C,0x02,0x7F, // 0x4D 'M'
++    0x7F,0x04,0x08,0x10,0x7F, // 0x4E 'N'
++    0x3E,0x41,0x41,0x41,0x3E, // 0x4F 'O'
++    0x7F,0x09,0x09,0x09,0x06, // 0x50 'P'
++    0x3E,0x41,0x51,0x21,0x5E, // 0x51 'Q'
++    0x7F,0x09,0x19,0x29,0x46, // 0x52 'R'
++    0x46,0x49,0x49,0x49,0x31, // 0x53 'S'
++    0x01,0x01,0x7F,0x01,0x01, // 0x54 'T'
++    0x3F,0x40,0x40,0x40,0x3F, // 0x55 'U'
++    0x1F,0x20,0x40,0x20,0x1F, // 0x56 'V'
++    0x7F,0x20,0x18,0x20,0x7F, // 0x57 'W'
++    0x63,0x14,0x08,0x14,0x63, // 0x58 'X'
++    0x03,0x04,0x78,0x04,0x03, // 0x59 'Y'
++    0x61,0x51,0x49,0x45,0x43, // 0x5A 'Z'
++    0x00,0x7F,0x41,0x41,0x00, // 0x5B '['
++    0x02,0x04,0x08,0x10,0x20, // 0x5C '\\'
++    0x00,0x41,0x41,0x7F,0x00, // 0x5D ']'
++    0x04,0x02,0x01,0x02,0x04, // 0x5E '^'
++    0x40,0x40,0x40,0x40,0x40, // 0x5F '_'
++    0x00,0x01,0x02,0x04,0x00, // 0x60 '`'
++    0x20,0x54,0x54,0x54,0x78, // 0x61 'a'
++    0x7F,0x48,0x44,0x44,0x38, // 0x62 'b'
++    0x38,0x44,0x44,0x44,0x20, // 0x63 'c'
++    0x38,0x44,0x44,0x48,0x7F, // 0x64 'd'
++    0x38,0x54,0x54,0x54,0x18, // 0x65 'e'
++    0x08,0x7E,0x09,0x01,0x02, // 0x66 'f'
++    0x0C,0x52,0x52,0x52,0x3E, // 0x67 'g'
++    0x7F,0x08,0x04,0x04,0x78, // 0x68 'h'
++    0x00,0x44,0x7D,0x40,0x00, // 0x69 'i'
++    0x20,0x40,0x44,0x3D,0x00, // 0x6A 'j'
++    0x7F,0x10,0x28,0x44,0x00, // 0x6B 'k'
++    0x00,0x41,0x7F,0x40,0x00, // 0x6C 'l'
++    0x7C,0x04,0x18,0x04,0x78, // 0x6D 'm'
++    0x7C,0x08,0x04,0x04,0x78, // 0x6E 'n'
++    0x38,0x44,0x44,0x44,0x38, // 0x6F 'o'
++    0x7C,0x14,0x14,0x14,0x08, // 0x70 'p'
++    0x08,0x14,0x14,0x18,0x7C, // 0x71 'q'
++    0x7C,0x08,0x04,0x04,0x08, // 0x72 'r'
++    0x48,0x54,0x54,0x54,0x20, // 0x73 's'
++    0x04,0x3F,0x44,0x40,0x20, // 0x74 't'
++    0x3C,0x40,0x40,0x20,0x7C, // 0x75 'u'
++    0x1C,0x20,0x40,0x20,0x1C, // 0x76 'v'
++    0x3C,0x40,0x30,0x40,0x3C, // 0x77 'w'
++    0x44,0x28,0x10,0x28,0x44, // 0x78 'x'
++    0x0C,0x50,0x50,0x50,0x3C, // 0x79 'y'
++    0x44,0x64,0x54,0x4C,0x44, // 0x7A 'z'
++    0x00,0x08,0x36,0x41,0x00, // 0x7B '{'
++    0x00,0x00,0x7F,0x00,0x00, // 0x7C '|'
++    0x00,0x41,0x36,0x08,0x00, // 0x7D '}'
++    0x10,0x08,0x08,0x10,0x08  // 0x7E '~'
++};
+diff --git a/sdkconfig.defaults.esp32c5-poom b/sdkconfig.defaults.esp32c5-poom
+new file mode 100644
+index 0000000..5bbc666
+--- /dev/null
++++ b/sdkconfig.defaults.esp32c5-poom
+@@ -0,0 +1,11 @@
++# THE BEAST > ESP SDR: ESP-SDR built for the POOM launcher (ESP32-C5, 8 MB flash).
++# Layer after sdkconfig.defaults and sdkconfig.defaults.esp32c5:
++#   idf.py -B build-poom -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-poom/sdkconfig \
++#     "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32c5;sdkconfig.defaults.esp32c5-poom" build
++CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
++CONFIG_ESP_SDR_POOM_BEAST=y
++# USB only: leave GPIO11/12 alone on the POOM board.
++# CONFIG_ESP_SDR_UART_ENABLED is not set
++# Never read or write POOM's NVS (Wi-Fi settings and PHY calibration).
++# CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE is not set
++# CONFIG_ESP_WIFI_NVS_ENABLED is not set
