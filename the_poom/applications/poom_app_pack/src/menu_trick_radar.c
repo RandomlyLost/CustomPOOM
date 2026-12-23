@@ -10,7 +10,7 @@
  * the direction in which the signal peaks. Devices without a direction yet are drawn as a dotted
  * ring at their estimated distance.
  *
- * Addresses heard on an earlier visit raise the SEEN BEFORE alert.
+ * Addresses heard on an earlier visit raise the SEEN BEFORE alert when TRICK_SEEN_ENABLED is set.
  */
 
 #include "menu_trick.h"
@@ -391,17 +391,21 @@ static void draw_panel_(const radar_t *r, uint32_t now)
         trick_ui_text(PANEL_X, 25, line);
     }
 
+    int16_t y = 33;
+#if TRICK_SEEN_ENABLED
     if(d->rotates) (void)snprintf(line, sizeof(line), "CHANGING ADDRESS");
     else if(!d->noted || (trick_seen_table()->entries == NULL)) (void)snprintf(line, sizeof(line), "NO SD: NO MEMORY");
     else if(d->earlier == 0U) (void)snprintf(line, sizeof(line), "NEW ADDRESS");
     else (void)snprintf(line, sizeof(line), "SEEN %u TIME%s", (unsigned)d->earlier, (d->earlier == 1U) ? "" : "S");
-    trick_ui_text(PANEL_X, 33, line);
+    trick_ui_text(PANEL_X, y, line);
+    y = 41;
+#endif
 
     if(d->kind == TRICK_KIND_WIFI) (void)snprintf(line, sizeof(line), "CHANNEL %u", (unsigned)d->channel);
     else (void)snprintf(line, sizeof(line), "BLUETOOTH LE");
-    trick_ui_text(PANEL_X, 41, line);
+    trick_ui_text(PANEL_X, y, line);
     (void)snprintf(line, sizeof(line), "%u NEARBY", (unsigned)nearby);
-    trick_ui_text(PANEL_X, 48, line);
+    trick_ui_text(PANEL_X, (int16_t)(y + 7), line);
 }
 
 static void draw_alert_(const radar_t *r)
@@ -436,7 +440,9 @@ static void radar_task_(void *arg)
     }
     r->sel = -1;
     trick_ui_message("RADAR", "HOLD STILL A MOMENT", "THEN TURN AROUND SLOWLY");
+#if TRICK_SEEN_ENABLED
     (void)trick_seen_open(true);
+#endif
     (void)trick_motion_start();
     buzzer_init(PIN_NUM_BUZZER);
     s_r = r;
@@ -514,7 +520,7 @@ static void radar_task_(void *arg)
         }
     }
 
-    trick_ui_message("RADAR", "SAVING...", "");
+    trick_ui_message("RADAR", "CLOSING...", "");
     r->stop = true;
     while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
     s_r = NULL;

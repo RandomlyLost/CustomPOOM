@@ -6,10 +6,9 @@ One flash gives you the normal POOM firmware with a new main menu, **THE TRICK**
 | --- | --- |
 | **ESP SDR** | Restarts into ESP-SDR, which turns the ESP32-C5 radio into a receive-only SDR you view on a computer over USB. |
 | **WIFI MAP** | Draws the path you walk and estimates where the Wi-Fi access points are. |
-| **RADAR** | Shows the estimated distance and direction of Wi-Fi access points and Bluetooth LE devices, and alerts you when an address was heard on an earlier visit. |
-| **SEEN BEFORE** | The list of remembered addresses, to mute or clear. |
+| **RADAR** | Shows the estimated distance and direction of Wi-Fi access points and Bluetooth LE devices |
 
-How to use the last three, and what they cannot do: [`the_poom/docs/THE_TRICK.md`](the_poom/docs/THE_TRICK.md).
+How to use the last two, and what they cannot do: [`the_poom/docs/THE_TRICK.md`](the_poom/docs/THE_TRICK.md).
 
 ## Flash it from your Mac
 
@@ -41,8 +40,7 @@ esptool --chip esp32c5 --port /dev/cu.usbmodemXXXX --baud 460800 write-flash @fl
 
 ## SD card (recommended)
 
-WIFI MAP saves its maps and RADAR remembers addresses in `/trick` on the card.
-Without a card, RADAR still works but cannot tell you what it has heard before.
+WIFI MAP saves its maps in `/trick` on the card.
 
 Copy `sd-card/apps/ESP_SDR.bin` to the SD card as `/apps/ESP_SDR.bin`.
 If you later install a game in GAME SLOT, the game replaces ESP SDR; picking

@@ -87,7 +87,6 @@ The following tables follow the `s_apps_*` list order in
 | `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 | `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 | `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
-| `SEEN BEFORE` | Shows the remembered addresses. See [menu_trick_seen.c](src/menu_trick_seen.c). |
 
 ### SETTINGS — Configuration and files
 
@@ -279,7 +278,6 @@ graph TD
     T --> T1[ESP SDR]
     T --> T2[WIFI MAP]
     T --> T3[RADAR]
-    T --> T4[SEEN BEFORE]
 
     C --> C1[MIDI]
     C --> C2[CONTROL]
@@ -645,7 +643,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
   - **THE ZEN**: Creative and control applications
   - **THE GAMER**: Gaming and controller applications
   - **THE MAKER**: Development and prototyping tools
-  - **THE TRICK**: SDR, Wi-Fi map, radar and address memory
+  - **THE TRICK**: SDR, Wi-Fi map and radar
   - **SETTINGS**: System configuration and utilities
 
 ## Integration

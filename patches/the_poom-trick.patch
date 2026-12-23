@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 4e18bc8..315c7a4 100644
+index 4e18bc8..d261023 100644
 --- a/README.md
 +++ b/README.md
 @@ -59,7 +59,7 @@ The firmware is split into two main layers:
@@ -16,11 +16,11 @@ index 4e18bc8..315c7a4 100644
  - `THE MAKER`
    Development tools such as sensor plotting, drone tools, Lua, I2C, and Edge AI.
 +- `THE TRICK`
-+  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and an alert for addresses heard before.
++  ESP SDR, a step-counted Wi-Fi map, and a direction-finding radar.
  - `SETTINGS`
    Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
  
-@@ -165,6 +167,17 @@ commented out in the menu source are intentionally not listed. The current
+@@ -165,6 +167,16 @@ commented out in the menu source are intentionally not listed. The current
  | `LUA` | Selects and runs Lua scripts, normally from the SD card. |
  | `EDGE AI` | Runs the configured Edge Impulse model and displays its inference results. |
  
@@ -32,17 +32,16 @@ index 4e18bc8..315c7a4 100644
 +| --- | --- |
 +| `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 +| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
-+| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices, and alerts on addresses heard before. |
-+| `SEEN BEFORE` | Lists the addresses `RADAR` remembers on the SD card; mutes or clears them. |
++| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
 +
  #### SETTINGS
  
  | Application | What it does |
 diff --git a/applications/poom_app_pack/README.md b/applications/poom_app_pack/README.md
-index ba438fb..8517789 100644
+index ba438fb..216a111 100644
 --- a/applications/poom_app_pack/README.md
 +++ b/applications/poom_app_pack/README.md
-@@ -80,6 +80,15 @@ The following tables follow the `s_apps_*` list order in
+@@ -80,6 +80,14 @@ The following tables follow the `s_apps_*` list order in
  | `LUA` | Selects and runs `.lua` scripts from SD. The initial path is `/sdcard/main.lua`. | [menu_lua.c](src/menu_lua.c) |
  | `EDGE AI` | Runs the Edge Impulse integration and shows embedded-model status and results. | [menu_edge_impulse.c](src/menu_edge_impulse.c) |
  
@@ -53,12 +52,11 @@ index ba438fb..8517789 100644
 +| `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 +| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 +| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
-+| `SEEN BEFORE` | Shows the remembered addresses. See [menu_trick_seen.c](src/menu_trick_seen.c). |
 +
  ### SETTINGS — Configuration and files
  
  | Menu option | Function | Screen |
-@@ -123,7 +132,7 @@ Each app:
+@@ -123,7 +131,7 @@ Each app:
  
  ## Purpose
  
@@ -67,7 +65,7 @@ index ba438fb..8517789 100644
  - Offer a consistent, small-screen UI pattern (list selection, status screens, simple editors)
  - Encapsulate subsystem lifecycles so apps can be started and stopped safely
  
-@@ -233,7 +242,7 @@ applications/poom_app_pack/
+@@ -233,7 +241,7 @@ applications/poom_app_pack/
  
  ## Menu Structure
  
@@ -76,7 +74,7 @@ index ba438fb..8517789 100644
  The tables above preserve menu order and describe conditional entries.
  
  ```mermaid
-@@ -242,6 +251,7 @@ graph TD
+@@ -242,6 +250,7 @@ graph TD
      A --> C[THE ZEN]
      A --> D[THE GAMER]
      A --> E[THE MAKER]
@@ -84,23 +82,22 @@ index ba438fb..8517789 100644
      A --> F[SETTINGS]
  
      B --> B1[DEAUTH]
-@@ -266,6 +276,11 @@ graph TD
+@@ -266,6 +275,10 @@ graph TD
      B --> B18[OPENTHREAD CLI - conditional]
      B --> B19[CLI ZIGBEE - conditional]
  
 +    T --> T1[ESP SDR]
 +    T --> T2[WIFI MAP]
 +    T --> T3[RADAR]
-+    T --> T4[SEEN BEFORE]
 +
      C --> C1[MIDI]
      C --> C2[CONTROL]
      C --> C3[NFC]
-@@ -630,6 +645,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
+@@ -630,6 +643,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
    - **THE ZEN**: Creative and control applications
    - **THE GAMER**: Gaming and controller applications
    - **THE MAKER**: Development and prototyping tools
-+  - **THE TRICK**: SDR, Wi-Fi map, radar and address memory
++  - **THE TRICK**: SDR, Wi-Fi map and radar
    - **SETTINGS**: System configuration and utilities
  
  ## Integration
@@ -332,10 +329,10 @@ index 0000000..3fd4aae
 +#endif /* TRICK_MOTION_H */
 diff --git a/applications/poom_app_pack/include/trick_seen.h b/applications/poom_app_pack/include/trick_seen.h
 new file mode 100644
-index 0000000..55feced
+index 0000000..20b7be4
 --- /dev/null
 +++ b/applications/poom_app_pack/include/trick_seen.h
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,54 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -352,6 +349,12 @@ index 0000000..55feced
 +#ifdef __cplusplus
 +extern "C" {
 +#endif
++
++/**
++ * Set to 1 to bring back the SEEN BEFORE menu entry and the radar's alert. While 0, the radar never
++ * opens the memory, so no address is stored and every trick_seen_* call does nothing.
++ */
++#define TRICK_SEEN_ENABLED (0)
 +
 +#define TRICK_SD_DIR "/sdcard/trick"
 +
@@ -1206,10 +1209,10 @@ index 0000000..f1d27da
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_radar.c b/applications/poom_app_pack/src/menu_trick_radar.c
 new file mode 100644
-index 0000000..d45c2ce
+index 0000000..4c96a34
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_radar.c
-@@ -0,0 +1,533 @@
+@@ -0,0 +1,539 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -1222,7 +1225,7 @@ index 0000000..d45c2ce
 + * the direction in which the signal peaks. Devices without a direction yet are drawn as a dotted
 + * ring at their estimated distance.
 + *
-+ * Addresses heard on an earlier visit raise the SEEN BEFORE alert.
++ * Addresses heard on an earlier visit raise the SEEN BEFORE alert when TRICK_SEEN_ENABLED is set.
 + */
 +
 +#include "menu_trick.h"
@@ -1603,17 +1606,21 @@ index 0000000..d45c2ce
 +        trick_ui_text(PANEL_X, 25, line);
 +    }
 +
++    int16_t y = 33;
++#if TRICK_SEEN_ENABLED
 +    if(d->rotates) (void)snprintf(line, sizeof(line), "CHANGING ADDRESS");
 +    else if(!d->noted || (trick_seen_table()->entries == NULL)) (void)snprintf(line, sizeof(line), "NO SD: NO MEMORY");
 +    else if(d->earlier == 0U) (void)snprintf(line, sizeof(line), "NEW ADDRESS");
 +    else (void)snprintf(line, sizeof(line), "SEEN %u TIME%s", (unsigned)d->earlier, (d->earlier == 1U) ? "" : "S");
-+    trick_ui_text(PANEL_X, 33, line);
++    trick_ui_text(PANEL_X, y, line);
++    y = 41;
++#endif
 +
 +    if(d->kind == TRICK_KIND_WIFI) (void)snprintf(line, sizeof(line), "CHANNEL %u", (unsigned)d->channel);
 +    else (void)snprintf(line, sizeof(line), "BLUETOOTH LE");
-+    trick_ui_text(PANEL_X, 41, line);
++    trick_ui_text(PANEL_X, y, line);
 +    (void)snprintf(line, sizeof(line), "%u NEARBY", (unsigned)nearby);
-+    trick_ui_text(PANEL_X, 48, line);
++    trick_ui_text(PANEL_X, (int16_t)(y + 7), line);
 +}
 +
 +static void draw_alert_(const radar_t *r)
@@ -1648,7 +1655,9 @@ index 0000000..d45c2ce
 +    }
 +    r->sel = -1;
 +    trick_ui_message("RADAR", "HOLD STILL A MOMENT", "THEN TURN AROUND SLOWLY");
++#if TRICK_SEEN_ENABLED
 +    (void)trick_seen_open(true);
++#endif
 +    (void)trick_motion_start();
 +    buzzer_init(PIN_NUM_BUZZER);
 +    s_r = r;
@@ -1726,7 +1735,7 @@ index 0000000..d45c2ce
 +        }
 +    }
 +
-+    trick_ui_message("RADAR", "SAVING...", "");
++    trick_ui_message("RADAR", "CLOSING...", "");
 +    r->stop = true;
 +    while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
 +    s_r = NULL;
@@ -2776,7 +2785,7 @@ index 0000000..d83e3da
 +  };
 +}
 diff --git a/applications/poom_menu/src/poom_menu.c b/applications/poom_menu/src/poom_menu.c
-index c477e72..b9c3aa5 100644
+index c477e72..4531760 100644
 --- a/applications/poom_menu/src/poom_menu.c
 +++ b/applications/poom_menu/src/poom_menu.c
 @@ -60,6 +60,7 @@
@@ -2787,15 +2796,16 @@ index c477e72..b9c3aa5 100644
  #include "menu_poom_game_store.h"
  #include "menu_nfc_tuning.h"
  #include "menu_plot.h"
-@@ -84,6 +85,7 @@
+@@ -84,6 +85,8 @@
  #include "menu_sniffer_device.h"
  #include "menu_ssid_spam.h"
  #include "menu_tone.h"
 +#include "menu_trick.h"
++#include "trick_seen.h"
  #include "menu_tv_off.h"
  #include "menu_ir_identify.h"
  #include "menu_remote_suite.h"
-@@ -172,8 +174,12 @@ static volatile poom_menu_screen_t s_screen = POOM_MENU_SCREEN_MAIN;
+@@ -172,8 +175,12 @@ static volatile poom_menu_screen_t s_screen = POOM_MENU_SCREEN_MAIN;
  
  static volatile uint8_t s_arrow_tick = 0;
  static volatile uint8_t s_mode_index = 0;
@@ -2809,7 +2819,7 @@ index c477e72..b9c3aa5 100644
  static volatile uint8_t s_flash_timer = 0;
  
  static volatile uint8_t s_sub_mode = 0;
-@@ -1117,6 +1123,38 @@ static void action_scanner_core_(void)
+@@ -1117,6 +1124,40 @@ static void action_scanner_core_(void)
      menu_scanner_core_show();
  }
  
@@ -2837,6 +2847,7 @@ index c477e72..b9c3aa5 100644
 +    menu_trick_radar_show();
 +}
 +
++#if TRICK_SEEN_ENABLED
 +/** Lists the addresses the radar remembers. */
 +static void action_trick_seen_(void)
 +{
@@ -2844,11 +2855,12 @@ index c477e72..b9c3aa5 100644
 +    vTaskDelay(pdMS_TO_TICKS(180U));
 +    menu_trick_seen_show();
 +}
++#endif
 +
  /** Opens the live Wi-Fi channel spectrum instrument. */
  static void action_spectrum_(void)
  {
-@@ -1367,6 +1405,13 @@ static const poom_menu_item_t s_apps_maker[] = {
+@@ -1367,6 +1408,15 @@ static const poom_menu_item_t s_apps_maker[] = {
      {"EDGE AI", action_edge_ai_},
  };
  
@@ -2856,13 +2868,15 @@ index c477e72..b9c3aa5 100644
 +    {"ESP SDR", action_esp_sdr_},
 +    {"WIFI MAP", action_trick_map_},
 +    {"RADAR", action_trick_radar_},
++#if TRICK_SEEN_ENABLED
 +    {"SEEN BEFORE", action_trick_seen_},
++#endif
 +};
 +
  static const poom_menu_item_t s_apps_settings[] = {
      {s_btn_sound_label, action_btn_sound_toggle_},
      {"DFU", action_dfu_},
-@@ -1390,16 +1435,17 @@ static const poom_menu_submenu_t s_submenus[] = {
+@@ -1390,16 +1440,17 @@ static const poom_menu_submenu_t s_submenus[] = {
      {.header = "THE ZEN", .items = s_apps_zen, .count = (uint8_t)(sizeof(s_apps_zen) / sizeof(s_apps_zen[0]))},
      {.header = "THE GAMER", .items = s_apps_gamer, .count = (uint8_t)(sizeof(s_apps_gamer) / sizeof(s_apps_gamer[0]))},
      {.header = "THE MAKER", .items = s_apps_maker, .count = (uint8_t)(sizeof(s_apps_maker) / sizeof(s_apps_maker[0]))},
@@ -2882,7 +2896,7 @@ index c477e72..b9c3aa5 100644
  
  static void menu_order_defaults_(uint8_t mode)
  {
-@@ -1761,12 +1807,16 @@ static void render_sleep_time_(void)
+@@ -1761,12 +1812,16 @@ static void render_sleep_time_(void)
  
  static void render_reorder_picker_(void)
  {
@@ -2902,7 +2916,7 @@ index c477e72..b9c3aa5 100644
          const bool selected = (i == s_reorder_pick);
          if (selected) poom_arduboy_fill_rect(0, (int16_t)(y - 1), 128, POOM_MENU_SUB_HILITE_H, WHITE);
          draw_text_(2, y, categories[i], selected ? BLACK : WHITE, selected ? WHITE : BLACK);
-@@ -1978,8 +2028,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -1978,8 +2033,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
      if (s_screen == POOM_MENU_SCREEN_REORDER_PICK)
      {
          if (ev.button == BUTTON_B) { s_screen = POOM_MENU_SCREEN_SUBMENU; return; }
@@ -2913,7 +2927,7 @@ index c477e72..b9c3aa5 100644
          else if (ev.button == BUTTON_A)
          {
              s_sub_mode = s_reorder_pick;
-@@ -2025,11 +2075,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2025,11 +2080,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -2928,7 +2942,7 @@ index c477e72..b9c3aa5 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2061,11 +2111,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2061,11 +2116,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -2943,7 +2957,7 @@ index c477e72..b9c3aa5 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2168,6 +2218,12 @@ void app_poom_menu_principal(void)
+@@ -2168,6 +2223,12 @@ void app_poom_menu_principal(void)
          s_mode_index = POOM_MENU_MODE_GAMER;
          enter_submenu_();
      }
@@ -2999,10 +3013,10 @@ index a4c701e..e285f9a 100644
      }
 diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
 new file mode 100644
-index 0000000..f0e38d7
+index 0000000..1796f3e
 --- /dev/null
 +++ b/docs/THE_TRICK.md
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,57 @@
 +# THE TRICK
 +
 +ESP SDR has its own page: [TRICK_ESP_SDR.md](TRICK_ESP_SDR.md).
@@ -3034,18 +3048,6 @@ index 0000000..f0e38d7
 +where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 +devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 +
-+## Seen-before alert
-+
-+With an SD card in, RADAR remembers every address it hears. When one was already
-+heard on an earlier visit it beeps twice and shows SEEN BEFORE!. A visit is one
-+use of RADAR; reopening it within ten minutes continues the same visit.
-+
-+- Phones and many other devices change their Bluetooth address every few
-+  minutes. RADAR marks these CHANGING ADDRESS and does not remember them.
-+- SEEN BEFORE lists what is remembered with the number of visits. A mutes a
-+  device (marked M), such as your own router, and RIGHT clears the list.
-+- Up to 4096 addresses are kept in `/trick/seen.bin`; then the oldest go first.
-+
 +## WIFI MAP
 +
 +1. Hold still for a moment, then walk with the POOM pointing where you walk.
@@ -3065,6 +3067,13 @@ index 0000000..f0e38d7
 +
 +The direction, distance and address-memory logic has no hardware dependencies:
 +see `tests/host/test_trick_core.c` for the command that runs its tests.
++
++## Switched off: seen-before alert
++
++A RADAR alert for addresses heard on an earlier visit, and a SEEN BEFORE list to
++manage them, are in the source but not in the firmware. RADAR stores no
++addresses. To bring both back, set `TRICK_SEEN_ENABLED` to 1 in
++`applications/poom_app_pack/include/trick_seen.h` and rebuild.
 diff --git a/docs/TRICK_ESP_SDR.md b/docs/TRICK_ESP_SDR.md
 new file mode 100644
 index 0000000..cccb6d1

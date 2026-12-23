@@ -29,18 +29,6 @@ means the signal did not change enough during the turn, which is common indoors
 where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 
-## Seen-before alert
-
-With an SD card in, RADAR remembers every address it hears. When one was already
-heard on an earlier visit it beeps twice and shows SEEN BEFORE!. A visit is one
-use of RADAR; reopening it within ten minutes continues the same visit.
-
-- Phones and many other devices change their Bluetooth address every few
-  minutes. RADAR marks these CHANGING ADDRESS and does not remember them.
-- SEEN BEFORE lists what is remembered with the number of visits. A mutes a
-  device (marked M), such as your own router, and RIGHT clears the list.
-- Up to 4096 addresses are kept in `/trick/seen.bin`; then the oldest go first.
-
 ## WIFI MAP
 
 1. Hold still for a moment, then walk with the POOM pointing where you walk.
@@ -60,3 +48,10 @@ UP / DOWN pick another access point.
 
 The direction, distance and address-memory logic has no hardware dependencies:
 see `tests/host/test_trick_core.c` for the command that runs its tests.
+
+## Switched off: seen-before alert
+
+A RADAR alert for addresses heard on an earlier visit, and a SEEN BEFORE list to
+manage them, are in the source but not in the firmware. RADAR stores no
+addresses. To bring both back, set `TRICK_SEEN_ENABLED` to 1 in
+`applications/poom_app_pack/include/trick_seen.h` and rebuild.

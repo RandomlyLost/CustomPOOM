@@ -70,7 +70,7 @@ The current launcher groups apps into six user-facing families:
 - `THE MAKER`
   Development tools such as sensor plotting, drone tools, Lua, I2C, and Edge AI.
 - `THE TRICK`
-  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and an alert for addresses heard before.
+  ESP SDR, a step-counted Wi-Fi map, and a direction-finding radar.
 - `SETTINGS`
   Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
 
@@ -175,8 +175,7 @@ See [docs/THE_TRICK.md](docs/THE_TRICK.md).
 | --- | --- |
 | `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 | `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
-| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices, and alerts on addresses heard before. |
-| `SEEN BEFORE` | Lists the addresses `RADAR` remembers on the SD card; mutes or clears them. |
+| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
 
 #### SETTINGS
 

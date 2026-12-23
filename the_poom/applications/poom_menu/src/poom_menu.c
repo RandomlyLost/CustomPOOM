@@ -86,6 +86,7 @@
 #include "menu_ssid_spam.h"
 #include "menu_tone.h"
 #include "menu_trick.h"
+#include "trick_seen.h"
 #include "menu_tv_off.h"
 #include "menu_ir_identify.h"
 #include "menu_remote_suite.h"
@@ -1147,6 +1148,7 @@ static void action_trick_radar_(void)
     menu_trick_radar_show();
 }
 
+#if TRICK_SEEN_ENABLED
 /** Lists the addresses the radar remembers. */
 static void action_trick_seen_(void)
 {
@@ -1154,6 +1156,7 @@ static void action_trick_seen_(void)
     vTaskDelay(pdMS_TO_TICKS(180U));
     menu_trick_seen_show();
 }
+#endif
 
 /** Opens the live Wi-Fi channel spectrum instrument. */
 static void action_spectrum_(void)
@@ -1409,7 +1412,9 @@ static const poom_menu_item_t s_apps_trick[] = {
     {"ESP SDR", action_esp_sdr_},
     {"WIFI MAP", action_trick_map_},
     {"RADAR", action_trick_radar_},
+#if TRICK_SEEN_ENABLED
     {"SEEN BEFORE", action_trick_seen_},
+#endif
 };
 
 static const poom_menu_item_t s_apps_settings[] = {
