@@ -20,6 +20,8 @@
 #define MOTION_STILL_DPS    (2.5f)  /* peak-to-peak gyro reading while held still */
 #define MOTION_STILL_MG     (60.0f)
 #define MOTION_BIAS_MAX     (12.0f) /* larger offsets are a slow turn, not sensor bias */
+#define MOTION_MOVING_DPS   (10.0f) /* above the tremor of a steady hand */
+#define MOTION_MOVING_MS    (700U)
 #define MOTION_REBIAS_MAX   (1.0f)
 
 static TaskHandle_t s_task;
@@ -27,6 +29,7 @@ static volatile bool s_run;
 static volatile trick_motion_state_t s_state;
 static volatile float s_heading;
 static volatile uint32_t s_steps;
+static volatile uint32_t s_moved_ms;
 
 typedef struct
 {
@@ -95,13 +98,15 @@ static void motion_task_(void *arg)
             if(d.angular_rate_fresh && have_acc)
             {
                 const float g = sqrtf((up[0] * up[0]) + (up[1] * up[1]) + (up[2] * up[2]));
-                float v[6], rate = 0.0f;
+                float v[6], rate = 0.0f, spin = 0.0f;
                 for(int i = 0; i < 3; ++i)
                 {
                     v[i] = d.angular_rate_mdps[i] / 1000.0f;
                     v[i + 3] = acc[i];
+                    spin += (v[i] - bias[i]) * (v[i] - bias[i]);
                     if(g > 300.0f) rate += (v[i] - bias[i]) * up[i] / g;
                 }
+                if(spin > (MOTION_MOVING_DPS * MOTION_MOVING_DPS)) s_moved_ms = (uint32_t)(now / 1000LL);
                 if(still_update_(&window, v, bias)) s_state = TRICK_MOTION_READY;
                 /* At rest the accelerometer points up, so a positive rate is counter-clockwise. */
                 if((s_state == TRICK_MOTION_READY) && (last_us != 0))
@@ -168,6 +173,13 @@ trick_motion_state_t trick_motion_state(void)
 float trick_motion_heading(void)
 {
     return s_heading;
+}
+
+bool trick_motion_moving(void)
+{
+    if(s_state == TRICK_MOTION_CALIBRATING) return true;
+    return (s_state == TRICK_MOTION_READY) &&
+           (((uint32_t)(esp_timer_get_time() / 1000LL) - s_moved_ms) < MOTION_MOVING_MS);
 }
 
 uint32_t trick_motion_steps(void)

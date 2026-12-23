@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 4e18bc8..d261023 100644
+index 4e18bc8..aa580a4 100644
 --- a/README.md
 +++ b/README.md
 @@ -59,7 +59,7 @@ The firmware is split into two main layers:
@@ -16,11 +16,11 @@ index 4e18bc8..d261023 100644
  - `THE MAKER`
    Development tools such as sensor plotting, drone tools, Lua, I2C, and Edge AI.
 +- `THE TRICK`
-+  ESP SDR, a step-counted Wi-Fi map, and a direction-finding radar.
++  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and a people sweep for an add-on radar.
  - `SETTINGS`
    Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
  
-@@ -165,6 +167,16 @@ commented out in the menu source are intentionally not listed. The current
+@@ -165,6 +167,17 @@ commented out in the menu source are intentionally not listed. The current
  | `LUA` | Selects and runs Lua scripts, normally from the SD card. |
  | `EDGE AI` | Runs the configured Edge Impulse model and displays its inference results. |
  
@@ -33,15 +33,16 @@ index 4e18bc8..d261023 100644
 +| `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 +| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
 +| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
++| `PEOPLE SCAN` | Shows moving people around an external HLK-LD2450 radar, connected over Bluetooth. |
 +
  #### SETTINGS
  
  | Application | What it does |
 diff --git a/applications/poom_app_pack/README.md b/applications/poom_app_pack/README.md
-index ba438fb..216a111 100644
+index ba438fb..6be945e 100644
 --- a/applications/poom_app_pack/README.md
 +++ b/applications/poom_app_pack/README.md
-@@ -80,6 +80,14 @@ The following tables follow the `s_apps_*` list order in
+@@ -80,6 +80,15 @@ The following tables follow the `s_apps_*` list order in
  | `LUA` | Selects and runs `.lua` scripts from SD. The initial path is `/sdcard/main.lua`. | [menu_lua.c](src/menu_lua.c) |
  | `EDGE AI` | Runs the Edge Impulse integration and shows embedded-model status and results. | [menu_edge_impulse.c](src/menu_edge_impulse.c) |
  
@@ -52,11 +53,12 @@ index ba438fb..216a111 100644
 +| `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 +| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 +| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
++| `PEOPLE SCAN` | Shows moving people around an external HLK-LD2450 radar. See [menu_trick_people.c](src/menu_trick_people.c). |
 +
  ### SETTINGS — Configuration and files
  
  | Menu option | Function | Screen |
-@@ -123,7 +131,7 @@ Each app:
+@@ -123,7 +132,7 @@ Each app:
  
  ## Purpose
  
@@ -65,7 +67,7 @@ index ba438fb..216a111 100644
  - Offer a consistent, small-screen UI pattern (list selection, status screens, simple editors)
  - Encapsulate subsystem lifecycles so apps can be started and stopped safely
  
-@@ -233,7 +241,7 @@ applications/poom_app_pack/
+@@ -233,7 +242,7 @@ applications/poom_app_pack/
  
  ## Menu Structure
  
@@ -74,7 +76,7 @@ index ba438fb..216a111 100644
  The tables above preserve menu order and describe conditional entries.
  
  ```mermaid
-@@ -242,6 +250,7 @@ graph TD
+@@ -242,6 +251,7 @@ graph TD
      A --> C[THE ZEN]
      A --> D[THE GAMER]
      A --> E[THE MAKER]
@@ -82,22 +84,23 @@ index ba438fb..216a111 100644
      A --> F[SETTINGS]
  
      B --> B1[DEAUTH]
-@@ -266,6 +275,10 @@ graph TD
+@@ -266,6 +276,11 @@ graph TD
      B --> B18[OPENTHREAD CLI - conditional]
      B --> B19[CLI ZIGBEE - conditional]
  
 +    T --> T1[ESP SDR]
 +    T --> T2[WIFI MAP]
 +    T --> T3[RADAR]
++    T --> T4[PEOPLE SCAN]
 +
      C --> C1[MIDI]
      C --> C2[CONTROL]
      C --> C3[NFC]
-@@ -630,6 +643,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
+@@ -630,6 +645,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
    - **THE ZEN**: Creative and control applications
    - **THE GAMER**: Gaming and controller applications
    - **THE MAKER**: Development and prototyping tools
-+  - **THE TRICK**: SDR, Wi-Fi map and radar
++  - **THE TRICK**: SDR, Wi-Fi map, radar and people scan
    - **SETTINGS**: System configuration and utilities
  
  ## Integration
@@ -137,16 +140,16 @@ index 0000000..3d1ddeb
 +#endif /* MENU_BEAST_SDR_H */
 diff --git a/applications/poom_app_pack/include/menu_trick.h b/applications/poom_app_pack/include/menu_trick.h
 new file mode 100644
-index 0000000..d64cb6f
+index 0000000..ab66553
 --- /dev/null
 +++ b/applications/poom_app_pack/include/menu_trick.h
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,34 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
 +/**
 + * @file menu_trick.h
-+ * @brief THE TRICK tools: WIFI MAP, RADAR and SEEN BEFORE.
++ * @brief THE TRICK tools: WIFI MAP, RADAR, PEOPLE SCAN and SEEN BEFORE.
 + *
 + * Each call opens its screen and returns; B publishes the menu-resume topic on the way out.
 + */
@@ -163,6 +166,9 @@ index 0000000..d64cb6f
 +
 +/** Distance and direction of nearby Wi-Fi and BLE devices, with the seen-before alert. */
 +void menu_trick_radar_show(void);
++
++/** Sweep screen of moving people around an external HLK-LD2450 radar, with a labelled demo. */
++void menu_trick_people_show(void);
 +
 +/** Lists remembered addresses; mute the alert for known ones or forget them all. */
 +void menu_trick_seen_show(void);
@@ -284,12 +290,73 @@ index 0000000..4293ae7
 +#endif
 +
 +#endif /* TRICK_CORE_H */
+diff --git a/applications/poom_app_pack/include/trick_ld2450.h b/applications/poom_app_pack/include/trick_ld2450.h
+new file mode 100644
+index 0000000..4300610
+--- /dev/null
++++ b/applications/poom_app_pack/include/trick_ld2450.h
+@@ -0,0 +1,55 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file trick_ld2450.h
++ * @brief Decoder for the target stream of a HLK-LD2450 24 GHz radar.
++ *
++ * Kept free of ESP-IDF headers so tests/host/test_trick_ld2450.c can run it on a computer.
++ */
++
++#ifndef TRICK_LD2450_H
++#define TRICK_LD2450_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define TRICK_LD2450_TARGETS   (3U)
++#define TRICK_LD2450_FRAME_LEN (30U)
++#define TRICK_LD2450_RANGE_MM  (6000)
++
++typedef struct
++{
++    int16_t x_mm;    /**< Negative = left of the radar's axis. */
++    int16_t y_mm;    /**< Straight ahead. */
++    int16_t speed_cms;
++} trick_ld2450_target_t;
++
++typedef struct
++{
++    uint8_t count;
++    trick_ld2450_target_t target[TRICK_LD2450_TARGETS];
++} trick_ld2450_scan_t;
++
++typedef struct
++{
++    uint8_t buf[TRICK_LD2450_FRAME_LEN];
++    uint8_t len;
++} trick_ld2450_parser_t;
++
++/**
++ * Feeds one received byte.
++ * @return true when it completes a valid frame, which is then in @p out.
++ */
++bool trick_ld2450_feed(trick_ld2450_parser_t *p, uint8_t byte, trick_ld2450_scan_t *out);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* TRICK_LD2450_H */
 diff --git a/applications/poom_app_pack/include/trick_motion.h b/applications/poom_app_pack/include/trick_motion.h
 new file mode 100644
-index 0000000..3fd4aae
+index 0000000..faf3841
 --- /dev/null
 +++ b/applications/poom_app_pack/include/trick_motion.h
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,40 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -322,6 +389,9 @@ index 0000000..3fd4aae
 +
 +/** Clockwise degrees from the starting direction, [0, 360). */
 +float trick_motion_heading(void);
++
++/** True while the POOM is turning or being moved, and until it has been steady for a moment. */
++bool trick_motion_moving(void);
 +
 +/** Steps walked since the start. */
 +uint32_t trick_motion_steps(void);
@@ -1207,6 +1277,499 @@ index 0000000..f1d27da
 +{
 +    trick_ui_launch(map_task_, "trick_map_ui");
 +}
+diff --git a/applications/poom_app_pack/src/menu_trick_people.c b/applications/poom_app_pack/src/menu_trick_people.c
+new file mode 100644
+index 0000000..5ff1d37
+--- /dev/null
++++ b/applications/poom_app_pack/src/menu_trick_people.c
+@@ -0,0 +1,487 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/*
++ * THE TRICK > PEOPLE SCAN
++ *
++ * A sweep screen for a HLK-LD2450 24 GHz radar, which reports the position of up to three moving
++ * targets within 6 m and 60 degrees to either side. The POOM's own radio cannot do this. The radar
++ * streams over its built-in Bluetooth, so it only needs 5 V power and no wire to the POOM.
++ *
++ * The radar sees movement, not people: pets and fans show up, and someone who keeps still fades
++ * out. Its own movement makes the whole room appear to move, so with the radar fixed to the POOM
++ * (HELD) the blips are hidden while the motion sensor says the POOM is moving.
++ *
++ * DEMO shows invented blips. It only starts on request and is labelled on every frame.
++ */
++
++#include "menu_trick.h"
++
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "Arduboy2.h"
++#include "bsp_pong.h"
++#include "buzzer.h"
++#include "esp_gap_ble_api.h"
++#include "esp_heap_caps.h"
++#include "esp_timer.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/semphr.h"
++#include "freertos/task.h"
++#include "poom_ble_gatt_client.h"
++#include "poom_ble_scan.h"
++#include "poom_secrets_store.h"
++#include "poom_ui_menu.h"
++#include "trick_core.h"
++#include "trick_ld2450.h"
++#include "trick_motion.h"
++#include "trick_ui.h"
++
++#define PEOPLE_NAME          "HLK-LD2450"
++#define PEOPLE_SERVICE       (0xFFF0U)
++#define PEOPLE_NOTIFY        (0xFFF1U)
++#define PEOPLE_KEY           "trick_ld2450"
++/* Only offer a radar held next to the POOM, so a neighbour's is never picked up. */
++#define PEOPLE_PAIR_RSSI     (-55)
++#define PEOPLE_PAIR_MS       (4000U)
++#define PEOPLE_WORK_STACK    (4096U)
++#define PEOPLE_WORK_PRIO     (4U)
++#define PEOPLE_TICK_MS       (50U)
++#define PEOPLE_STALE_MS      (600U)   /* the radar sends ten frames a second */
++#define PEOPLE_DROP_MS       (4000U)
++#define PEOPLE_CONNECT_MS    (20000U)
++
++#define FAN_CX               (64)
++#define FAN_CY               (52)
++#define FAN_R                (42)
++#define PULSE_MS             (1400U)
++#define PULSE_TRAVEL_MS      (900U)
++
++typedef struct
++{
++    uint8_t addr[6];
++    uint8_t paired;
++    uint8_t fixed;   /* radar stands still by itself instead of moving with the POOM */
++    uint8_t flip;    /* radar mounted upside down: left and right swap */
++} people_cfg_t;
++
++typedef enum
++{
++    PEOPLE_FIND = 0,  /* looking for a radar to pair with */
++    PEOPLE_OFFER,     /* one is close enough */
++    PEOPLE_CONNECT,
++    PEOPLE_LIVE,
++    PEOPLE_DEMO,
++} people_view_t;
++
++typedef struct
++{
++    SemaphoreHandle_t lock;
++    people_cfg_t cfg;
++    trick_ld2450_parser_t parser;
++    trick_ld2450_scan_t scan;
++    uint32_t frame_ms;  /* last frame, 0 = none on this connection */
++    uint8_t offer_addr[6];
++    char offer_name[17];
++    uint32_t offer_ms;  /* 0 = none */
++    volatile bool demo;
++    volatile bool relink;
++    volatile bool stop;
++    volatile bool worker_done;
++    volatile bool radio_error;
++} people_t;
++
++static people_t *s_p;
++
++static uint32_t now_ms_(void)
++{
++    return (uint32_t)(esp_timer_get_time() / 1000LL) | 1U;
++}
++
++/* ---- Radio callbacks ---- */
++
++static void on_adv_(const esp_ble_gap_cb_param_t *p)
++{
++    people_t *r = s_p;
++    uint8_t len = 0U;
++    if((r == NULL) || (p == NULL) || (p->scan_rst.search_evt != ESP_GAP_SEARCH_INQ_RES_EVT) ||
++       (p->scan_rst.rssi < PEOPLE_PAIR_RSSI))
++    {
++        return;
++    }
++    const uint8_t *name = esp_ble_resolve_adv_data((uint8_t *)p->scan_rst.ble_adv, ESP_BLE_AD_TYPE_NAME_CMPL, &len);
++    if((name == NULL) || (len < (sizeof(PEOPLE_NAME) - 1U)) ||
++       (memcmp(name, PEOPLE_NAME, sizeof(PEOPLE_NAME) - 1U) != 0))
++    {
++        return;
++    }
++    if(xSemaphoreTake(r->lock, pdMS_TO_TICKS(5U)) != pdTRUE) return;
++    /* Keep the offer steady when two radars are close. */
++    if((r->offer_ms == 0U) || (memcmp(r->offer_addr, p->scan_rst.bda, 6U) == 0) ||
++       ((now_ms_() - r->offer_ms) > PEOPLE_PAIR_MS))
++    {
++        (void)memcpy(r->offer_addr, p->scan_rst.bda, 6U);
++        trick_clean_name(r->offer_name, sizeof(r->offer_name), (const char *)name, len);
++        r->offer_ms = now_ms_();
++    }
++    (void)xSemaphoreGive(r->lock);
++}
++
++static void on_gatt_(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if, esp_ble_gattc_cb_param_t *p)
++{
++    people_t *r = s_p;
++    (void)gattc_if;
++    if((r == NULL) || (p == NULL)) return;
++    if(event == ESP_GATTC_DISCONNECT_EVT) r->relink = true;
++    if((event == ESP_GATTC_OPEN_EVT) && (p->open.status != ESP_GATT_OK)) r->relink = true;
++    if((event != ESP_GATTC_NOTIFY_EVT) || (xSemaphoreTake(r->lock, pdMS_TO_TICKS(5U)) != pdTRUE)) return;
++    for(uint16_t i = 0U; i < p->notify.value_len; ++i)
++    {
++        if(trick_ld2450_feed(&r->parser, p->notify.value[i], &r->scan)) r->frame_ms = now_ms_();
++    }
++    (void)xSemaphoreGive(r->lock);
++}
++
++/* ---- Radio worker: the only task that starts and stops Bluetooth ---- */
++
++typedef enum
++{
++    RADIO_OFF = 0,
++    RADIO_SCAN,
++    RADIO_LINK,
++} radio_t;
++
++static void radio_stop_(radio_t from)
++{
++    if(from == RADIO_SCAN)
++    {
++        poom_ble_scan_register_cb(NULL);
++        (void)poom_ble_scan_stop();
++    }
++    else if(from == RADIO_LINK)
++    {
++        const poom_ble_gatt_client_event_cb_t none = {0};
++        poom_ble_gatt_client_set_callbacks(none);
++        (void)poom_ble_gatt_client_stop();
++    }
++}
++
++static bool radio_start_(people_t *r, radio_t to)
++{
++    if(to == RADIO_SCAN)
++    {
++        poom_ble_scan_set_uart_forward_enabled(false);
++        poom_ble_scan_set_scan_type(BLE_SCAN_TYPE_ACTIVE);
++        poom_ble_scan_set_filter_type(BLE_SCAN_FILTER_ALLOW_ALL);
++        poom_ble_scan_register_cb(on_adv_);
++        return poom_ble_scan_start() == ESP_OK;
++    }
++    if(to == RADIO_LINK)
++    {
++        const poom_ble_gatt_client_event_cb_t cb = {.handler_client_cb = on_gatt_};
++        poom_ble_gatt_client_scan_params_t params = {
++            .remote_filter_service_uuid = {.len = ESP_UUID_LEN_16, .uuid = {.uuid16 = PEOPLE_SERVICE}},
++            .remote_filter_char_uuid = {.len = ESP_UUID_LEN_16, .uuid = {.uuid16 = PEOPLE_NOTIFY}},
++            .notify_descr_uuid = poom_ble_gatt_client_default_notify_descr_uuid(),
++            .ble_scan_params = poom_ble_gatt_client_default_scan_params(),
++        };
++        (void)xSemaphoreTake(r->lock, portMAX_DELAY);
++        (void)memset(&r->parser, 0, sizeof(r->parser));
++        r->frame_ms = 0U;
++        r->relink = false;
++        (void)xSemaphoreGive(r->lock);
++        poom_ble_gatt_client_set_scan_params(&params);
++        poom_ble_gatt_client_set_remote_bda(r->cfg.addr);
++        poom_ble_gatt_client_set_callbacks(cb);
++        return poom_ble_gatt_client_start() == ESP_OK;
++    }
++    return true;
++}
++
++static void people_worker_(void *arg)
++{
++    people_t *r = arg;
++    radio_t radio = RADIO_OFF;
++    uint32_t since_ms = 0U;
++
++    while(!r->stop)
++    {
++        const radio_t want = r->demo ? RADIO_OFF : (r->cfg.paired != 0U) ? RADIO_LINK : RADIO_SCAN;
++        const uint32_t now = now_ms_();
++        bool restart = false;
++        if((radio == RADIO_LINK) && (want == RADIO_LINK))
++        {
++            const uint32_t frame = r->frame_ms;
++            restart = r->relink || ((frame != 0U) ? ((int32_t)(now - frame) > (int32_t)PEOPLE_DROP_MS)
++                                                  : ((now - since_ms) > PEOPLE_CONNECT_MS));
++        }
++        if((radio != want) || restart)
++        {
++            radio_stop_(radio);
++            r->radio_error = !radio_start_(r, want);
++            radio = want;
++            since_ms = now_ms_();
++            if(restart || r->radio_error) vTaskDelay(pdMS_TO_TICKS(500U));
++        }
++        vTaskDelay(pdMS_TO_TICKS(50U));
++    }
++    radio_stop_(radio);
++    r->worker_done = true;
++    vTaskDelete(NULL);
++}
++
++/* ---- Screen ---- */
++
++/* Two people walking about; nothing here comes from a sensor. */
++static void demo_scan_(trick_ld2450_scan_t *s, uint32_t now)
++{
++    const float t = (float)(now % 62832U) / 1000.0f;
++    s->count = 2U;
++    s->target[0] = (trick_ld2450_target_t){.x_mm = (int16_t)(1500.0f * sinf(t * 0.4f)),
++                                           .y_mm = (int16_t)(3400.0f + (900.0f * cosf(t * 0.3f))), .speed_cms = 40};
++    s->target[1] = (trick_ld2450_target_t){.x_mm = (int16_t)(-1700.0f + (500.0f * cosf(t * 0.5f))),
++                                           .y_mm = (int16_t)(4700.0f + (400.0f * sinf(t * 0.6f))), .speed_cms = 20};
++}
++
++static float range_mm_(const trick_ld2450_target_t *t)
++{
++    return sqrtf(((float)t->x_mm * (float)t->x_mm) + ((float)t->y_mm * (float)t->y_mm));
++}
++
++static int nearest_(const trick_ld2450_scan_t *s)
++{
++    int best = -1;
++    for(int i = 0; i < s->count; ++i)
++    {
++        if((best < 0) || (range_mm_(&s->target[i]) < range_mm_(&s->target[best]))) best = i;
++    }
++    return best;
++}
++
++static void arc_(float radius, float step_deg)
++{
++    for(float deg = -60.0f; deg <= 60.0f; deg += step_deg)
++    {
++        const float a = deg * 3.14159265f / 180.0f;
++        poom_arduboy_draw_pixel((int16_t)lroundf((float)FAN_CX + (radius * sinf(a))),
++                                (int16_t)(lroundf((float)FAN_CY - (radius * cosf(a))) + TRICK_UI_LIFT), WHITE);
++    }
++}
++
++static void draw_fan_(const trick_ld2450_scan_t *s, bool flip, uint32_t now)
++{
++    const uint32_t phase = now % PULSE_MS;
++    const int16_t edge_x = (int16_t)lroundf((float)FAN_R * 0.8660254f), edge_y = FAN_R / 2;
++
++    poom_arduboy_draw_line(FAN_CX, FAN_CY + TRICK_UI_LIFT, FAN_CX - edge_x, FAN_CY - edge_y + TRICK_UI_LIFT, WHITE);
++    poom_arduboy_draw_line(FAN_CX, FAN_CY + TRICK_UI_LIFT, FAN_CX + edge_x, FAN_CY - edge_y + TRICK_UI_LIFT, WHITE);
++    arc_((float)FAN_R, 1.25f);
++    arc_((float)FAN_R / 3.0f, 15.0f);
++    arc_((float)FAN_R * 2.0f / 3.0f, 7.5f);
++    if(phase < PULSE_TRAVEL_MS) arc_((float)FAN_R * (float)phase / (float)PULSE_TRAVEL_MS, 2.5f);
++
++    for(int i = 0; i < s->count; ++i)
++    {
++        const float mm = range_mm_(&s->target[i]);
++        const float k = (float)FAN_R / (float)TRICK_LD2450_RANGE_MM * ((mm > 6000.0f) ? (6000.0f / mm) : 1.0f);
++        const float x = (float)s->target[i].x_mm * (flip ? -k : k), y = (float)s->target[i].y_mm * k;
++        /* A blip flares when the pulse reaches it, then shrinks. */
++        const uint32_t hit = (uint32_t)(mm * k * (float)PULSE_TRAVEL_MS / (float)FAN_R);
++        const uint32_t age = (phase + PULSE_MS - hit) % PULSE_MS;
++        const int16_t size = (age < 300U) ? 5 : (age < 700U) ? 4 : 3;
++        const int16_t px = (int16_t)lroundf((float)FAN_CX + x), py = (int16_t)(lroundf((float)FAN_CY - y) + TRICK_UI_LIFT);
++        poom_arduboy_fill_rect((int16_t)(px - 4), (int16_t)(py - 4), 9, 9, BLACK);
++        poom_arduboy_fill_rect((int16_t)(px - (size / 2)), (int16_t)(py - (size / 2)), size, size, WHITE);
++    }
++}
++
++static void centre_(int16_t y, const char *text)
++{
++    const int16_t w = poom_ui_text_width(text), x = (int16_t)((128 - w) / 2);
++    poom_arduboy_fill_rect((int16_t)(x - 2), (int16_t)(y - 2 + TRICK_UI_LIFT), (int16_t)(w + 4), 9, BLACK);
++    trick_ui_text(x, y, text);
++}
++
++static void draw_(people_view_t view, const trick_ld2450_scan_t *scan, const char *offer, bool saved, bool fixed,
++                  bool flip, bool moving, bool stale, bool radio_error, uint32_t now)
++{
++    static const trick_ld2450_scan_t none = {0};
++    char line[24];
++
++    poom_arduboy_clear();
++    if((view == PEOPLE_LIVE) || (view == PEOPLE_DEMO))
++    {
++        const bool hide = (view == PEOPLE_LIVE) && (moving || stale);
++        const trick_ld2450_scan_t *s = hide ? &none : scan;
++        const int near = nearest_(s);
++        draw_fan_(s, flip, now);
++        if(near >= 0)
++        {
++            (void)snprintf(line, sizeof(line), "%u MOVING", (unsigned)s->count);
++            trick_ui_text(3, 10, line);
++            const int dm = (int)lroundf(range_mm_(&s->target[near]) / 100.0f);
++            (void)snprintf(line, sizeof(line), "%d.%d M", dm / 10, dm % 10);
++            trick_ui_text(3, 17, line);
++        }
++        else if(!hide) trick_ui_text(3, 10, "NOTHING");
++        trick_ui_text(107, 24, "6 M");
++        if(view == PEOPLE_DEMO)
++        {
++            trick_ui_text(91, 10, "NOT REAL");
++            if(((now / 500U) & 1U) != 0U) centre_(44, "DEMO");
++        }
++        else if(stale) centre_(30, "SIGNAL LOST");
++        else if(moving) centre_(30, "HOLD STILL");
++    }
++    else if(radio_error) centre_(28, "BLUETOOTH ERROR");
++    else if(view == PEOPLE_OFFER)
++    {
++        centre_(18, "FOUND A RADAR");
++        centre_(28, offer);
++        centre_(38, "PRESS A TO USE IT");
++    }
++    else if(view == PEOPLE_CONNECT)
++    {
++        centre_(18, "CONNECTING TO YOUR RADAR");
++        centre_(28, "CHECK THAT IT HAS POWER");
++        centre_(38, "AND NO OTHER APP USES IT");
++    }
++    else
++    {
++        centre_(14, "NEEDS A HLK-LD2450 RADAR");
++        centre_(24, "POWER IT WITH 5 VOLTS AND");
++        centre_(34, "HOLD IT NEXT TO THE POOM");
++        centre_(44, "SEARCHING...");
++    }
++
++    switch(view)
++    {
++        case PEOPLE_LIVE: trick_ui_finish("PEOPLE SCAN", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
++        case PEOPLE_DEMO: trick_ui_finish("PEOPLE SCAN", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
++        case PEOPLE_OFFER: trick_ui_finish("PEOPLE SCAN", NULL, NULL, "USE", NULL, "BACK"); break;
++        default: trick_ui_finish("PEOPLE SCAN", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
++    }
++}
++
++static void save_cfg_(const people_cfg_t *cfg)
++{
++    (void)poom_secrets_set_blob(PEOPLE_KEY, cfg, sizeof(*cfg));
++}
++
++static void people_task_(void *arg)
++{
++    people_t *r;
++    bool running = true;
++    uint32_t last_phase = 0U;
++    size_t len = sizeof(people_cfg_t);
++    (void)arg;
++
++    r = heap_caps_calloc(1U, sizeof(*r), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++    if(r != NULL) r->lock = xSemaphoreCreateMutex();
++    if((r == NULL) || (r->lock == NULL))
++    {
++        free(r);
++        trick_ui_message("PEOPLE SCAN", "NOT ENOUGH MEMORY", "");
++        while(trick_ui_button(1000U) != BUTTON_B) {}
++        trick_ui_leave();
++        return;
++    }
++    if((poom_secrets_get_blob(PEOPLE_KEY, &r->cfg, &len) != ESP_OK) || (len != sizeof(r->cfg)))
++    {
++        (void)memset(&r->cfg, 0, sizeof(r->cfg));
++    }
++    (void)trick_motion_start();
++    buzzer_init(PIN_NUM_BUZZER);
++    s_p = r;
++    if(xTaskCreate(people_worker_, "trick_people", PEOPLE_WORK_STACK, r, PEOPLE_WORK_PRIO, NULL) != pdPASS)
++    {
++        r->worker_done = true;
++        r->radio_error = true;
++    }
++
++    while(running)
++    {
++        const uint8_t button = trick_ui_button(PEOPLE_TICK_MS);
++        trick_ld2450_scan_t scan;
++        char offer[17];
++        people_view_t view;
++        bool save = false;
++
++        (void)xSemaphoreTake(r->lock, portMAX_DELAY);
++        const uint32_t now = now_ms_();
++        if((r->offer_ms != 0U) && ((now - r->offer_ms) > PEOPLE_PAIR_MS)) r->offer_ms = 0U;
++        view = r->demo ? PEOPLE_DEMO
++               : (r->cfg.paired != 0U) ? ((r->frame_ms != 0U) ? PEOPLE_LIVE : PEOPLE_CONNECT)
++               : (r->offer_ms != 0U) ? PEOPLE_OFFER : PEOPLE_FIND;
++
++        if(button == BUTTON_B) running = false;
++        else if((button == BUTTON_A) && (view == PEOPLE_OFFER))
++        {
++            (void)memcpy(r->cfg.addr, r->offer_addr, 6U);
++            r->cfg.paired = 1U;
++            save = true;
++        }
++        else if((button == BUTTON_A) && (view != PEOPLE_LIVE)) r->demo = !r->demo;
++        else if((button == BUTTON_RIGHT) && (view == PEOPLE_CONNECT))
++        {
++            r->cfg.paired = 0U;
++            r->offer_ms = 0U;
++            save = true;
++        }
++        else if((button == BUTTON_RIGHT) && (view == PEOPLE_LIVE))
++        {
++            r->cfg.fixed ^= 1U;
++            save = true;
++        }
++        else if(((button == BUTTON_UP) || (button == BUTTON_DOWN)) && (view == PEOPLE_LIVE))
++        {
++            r->cfg.flip ^= 1U;
++            save = true;
++        }
++
++        const people_cfg_t cfg = r->cfg;
++        const bool stale = (now - r->frame_ms) > PEOPLE_STALE_MS;
++        scan = r->scan;
++        (void)memcpy(offer, r->offer_name, sizeof(offer));
++        (void)xSemaphoreGive(r->lock);
++
++        if(save) save_cfg_(&cfg);
++        if(view == PEOPLE_DEMO) demo_scan_(&scan, now);
++        const bool moving = (cfg.fixed == 0U) && trick_motion_moving();
++        draw_(view, &scan, offer, cfg.paired != 0U, cfg.fixed != 0U, (cfg.flip != 0U) && (view == PEOPLE_LIVE), moving,
++              stale, r->radio_error, now);
++
++        /* Beep as the pulse passes the nearest target, higher when it is closer. */
++        const uint32_t phase = now % PULSE_MS;
++        if((view == PEOPLE_DEMO) || ((view == PEOPLE_LIVE) && !moving && !stale))
++        {
++            const int near = nearest_(&scan);
++            if(near >= 0)
++            {
++                const float mm = fminf(range_mm_(&scan.target[near]), (float)TRICK_LD2450_RANGE_MM);
++                const uint32_t hit = (uint32_t)(mm * (float)PULSE_TRAVEL_MS / (float)TRICK_LD2450_RANGE_MM);
++                if((last_phase < hit) && (phase >= hit)) buzzer_tone((uint32_t)(2200.0f - (mm / 5.0f)), 35U);
++            }
++        }
++        last_phase = phase;
++    }
++
++    trick_ui_message("PEOPLE SCAN", "CLOSING...", "");
++    r->stop = true;
++    while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
++    s_p = NULL;
++    /* Let a radio callback that already read s_p finish. */
++    vTaskDelay(pdMS_TO_TICKS(50U));
++    trick_motion_stop();
++    vSemaphoreDelete(r->lock);
++    free(r);
++    trick_ui_leave();
++}
++
++void menu_trick_people_show(void)
++{
++    trick_ui_launch(people_task_, "trick_people_ui");
++}
 diff --git a/applications/poom_app_pack/src/menu_trick_radar.c b/applications/poom_app_pack/src/menu_trick_radar.c
 new file mode 100644
 index 0000000..4c96a34
@@ -2077,12 +2640,72 @@ index 0000000..e624442
 +    t->dirty = true;
 +    return (e->flags & TRICK_SEEN_IGNORED) == 0U;
 +}
+diff --git a/applications/poom_app_pack/src/trick_ld2450.c b/applications/poom_app_pack/src/trick_ld2450.c
+new file mode 100644
+index 0000000..d2eb5d3
+--- /dev/null
++++ b/applications/poom_app_pack/src/trick_ld2450.c
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++#include "trick_ld2450.h"
++
++#include <string.h>
++
++static const uint8_t s_head[4] = {0xAA, 0xFF, 0x03, 0x00};
++
++/* Little-endian magnitude; the top bit is set for POSITIVE values. */
++static int16_t value_(const uint8_t *b)
++{
++    const int16_t v = (int16_t)(((uint16_t)(b[1] & 0x7FU) << 8) | b[0]);
++    return ((b[1] & 0x80U) != 0U) ? v : (int16_t)-v;
++}
++
++static bool prefix_ok_(const trick_ld2450_parser_t *p)
++{
++    const size_t n = (p->len < sizeof(s_head)) ? p->len : sizeof(s_head);
++    return memcmp(p->buf, s_head, n) == 0;
++}
++
++/* Drops bytes from the front until the rest could be the start of a frame. */
++static void resync_(trick_ld2450_parser_t *p)
++{
++    do
++    {
++        --p->len;
++        (void)memmove(p->buf, &p->buf[1], p->len);
++    } while((p->len > 0U) && !prefix_ok_(p));
++}
++
++bool trick_ld2450_feed(trick_ld2450_parser_t *p, uint8_t byte, trick_ld2450_scan_t *out)
++{
++    p->buf[p->len++] = byte;
++    if(!prefix_ok_(p)) resync_(p);
++    if(p->len < TRICK_LD2450_FRAME_LEN) return false;
++    if((p->buf[28] != 0x55U) || (p->buf[29] != 0xCCU))
++    {
++        resync_(p);
++        return false;
++    }
++
++    out->count = 0U;
++    for(uint32_t i = 0U; i < TRICK_LD2450_TARGETS; ++i)
++    {
++        const uint8_t *b = &p->buf[4U + (8U * i)];
++        const trick_ld2450_target_t t = {.x_mm = value_(b), .y_mm = value_(&b[2]), .speed_cms = value_(&b[4])};
++        /* Unused slots are all zero. */
++        if(t.y_mm > 0) out->target[out->count++] = t;
++    }
++    p->len = 0U;
++    return true;
++}
 diff --git a/applications/poom_app_pack/src/trick_motion.c b/applications/poom_app_pack/src/trick_motion.c
 new file mode 100644
-index 0000000..9f7633b
+index 0000000..bbca74d
 --- /dev/null
 +++ b/applications/poom_app_pack/src/trick_motion.c
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,188 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -2105,6 +2728,8 @@ index 0000000..9f7633b
 +#define MOTION_STILL_DPS    (2.5f)  /* peak-to-peak gyro reading while held still */
 +#define MOTION_STILL_MG     (60.0f)
 +#define MOTION_BIAS_MAX     (12.0f) /* larger offsets are a slow turn, not sensor bias */
++#define MOTION_MOVING_DPS   (10.0f) /* above the tremor of a steady hand */
++#define MOTION_MOVING_MS    (700U)
 +#define MOTION_REBIAS_MAX   (1.0f)
 +
 +static TaskHandle_t s_task;
@@ -2112,6 +2737,7 @@ index 0000000..9f7633b
 +static volatile trick_motion_state_t s_state;
 +static volatile float s_heading;
 +static volatile uint32_t s_steps;
++static volatile uint32_t s_moved_ms;
 +
 +typedef struct
 +{
@@ -2180,13 +2806,15 @@ index 0000000..9f7633b
 +            if(d.angular_rate_fresh && have_acc)
 +            {
 +                const float g = sqrtf((up[0] * up[0]) + (up[1] * up[1]) + (up[2] * up[2]));
-+                float v[6], rate = 0.0f;
++                float v[6], rate = 0.0f, spin = 0.0f;
 +                for(int i = 0; i < 3; ++i)
 +                {
 +                    v[i] = d.angular_rate_mdps[i] / 1000.0f;
 +                    v[i + 3] = acc[i];
++                    spin += (v[i] - bias[i]) * (v[i] - bias[i]);
 +                    if(g > 300.0f) rate += (v[i] - bias[i]) * up[i] / g;
 +                }
++                if(spin > (MOTION_MOVING_DPS * MOTION_MOVING_DPS)) s_moved_ms = (uint32_t)(now / 1000LL);
 +                if(still_update_(&window, v, bias)) s_state = TRICK_MOTION_READY;
 +                /* At rest the accelerometer points up, so a positive rate is counter-clockwise. */
 +                if((s_state == TRICK_MOTION_READY) && (last_us != 0))
@@ -2253,6 +2881,13 @@ index 0000000..9f7633b
 +float trick_motion_heading(void)
 +{
 +    return s_heading;
++}
++
++bool trick_motion_moving(void)
++{
++    if(s_state == TRICK_MOTION_CALIBRATING) return true;
++    return (s_state == TRICK_MOTION_READY) &&
++           (((uint32_t)(esp_timer_get_time() / 1000LL) - s_moved_ms) < MOTION_MOVING_MS);
 +}
 +
 +uint32_t trick_motion_steps(void)
@@ -2785,7 +3420,7 @@ index 0000000..d83e3da
 +  };
 +}
 diff --git a/applications/poom_menu/src/poom_menu.c b/applications/poom_menu/src/poom_menu.c
-index c477e72..4531760 100644
+index c477e72..4855ad3 100644
 --- a/applications/poom_menu/src/poom_menu.c
 +++ b/applications/poom_menu/src/poom_menu.c
 @@ -60,6 +60,7 @@
@@ -2819,7 +3454,7 @@ index c477e72..4531760 100644
  static volatile uint8_t s_flash_timer = 0;
  
  static volatile uint8_t s_sub_mode = 0;
-@@ -1117,6 +1124,40 @@ static void action_scanner_core_(void)
+@@ -1117,6 +1124,48 @@ static void action_scanner_core_(void)
      menu_scanner_core_show();
  }
  
@@ -2847,6 +3482,14 @@ index c477e72..4531760 100644
 +    menu_trick_radar_show();
 +}
 +
++/** Shows moving people found by an external radar. */
++static void action_trick_people_(void)
++{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
++    menu_trick_people_show();
++}
++
 +#if TRICK_SEEN_ENABLED
 +/** Lists the addresses the radar remembers. */
 +static void action_trick_seen_(void)
@@ -2860,7 +3503,7 @@ index c477e72..4531760 100644
  /** Opens the live Wi-Fi channel spectrum instrument. */
  static void action_spectrum_(void)
  {
-@@ -1367,6 +1408,15 @@ static const poom_menu_item_t s_apps_maker[] = {
+@@ -1367,6 +1416,16 @@ static const poom_menu_item_t s_apps_maker[] = {
      {"EDGE AI", action_edge_ai_},
  };
  
@@ -2868,6 +3511,7 @@ index c477e72..4531760 100644
 +    {"ESP SDR", action_esp_sdr_},
 +    {"WIFI MAP", action_trick_map_},
 +    {"RADAR", action_trick_radar_},
++    {"PEOPLE SCAN", action_trick_people_},
 +#if TRICK_SEEN_ENABLED
 +    {"SEEN BEFORE", action_trick_seen_},
 +#endif
@@ -2876,7 +3520,7 @@ index c477e72..4531760 100644
  static const poom_menu_item_t s_apps_settings[] = {
      {s_btn_sound_label, action_btn_sound_toggle_},
      {"DFU", action_dfu_},
-@@ -1390,16 +1440,17 @@ static const poom_menu_submenu_t s_submenus[] = {
+@@ -1390,16 +1449,17 @@ static const poom_menu_submenu_t s_submenus[] = {
      {.header = "THE ZEN", .items = s_apps_zen, .count = (uint8_t)(sizeof(s_apps_zen) / sizeof(s_apps_zen[0]))},
      {.header = "THE GAMER", .items = s_apps_gamer, .count = (uint8_t)(sizeof(s_apps_gamer) / sizeof(s_apps_gamer[0]))},
      {.header = "THE MAKER", .items = s_apps_maker, .count = (uint8_t)(sizeof(s_apps_maker) / sizeof(s_apps_maker[0]))},
@@ -2896,7 +3540,7 @@ index c477e72..4531760 100644
  
  static void menu_order_defaults_(uint8_t mode)
  {
-@@ -1761,12 +1812,16 @@ static void render_sleep_time_(void)
+@@ -1761,12 +1821,16 @@ static void render_sleep_time_(void)
  
  static void render_reorder_picker_(void)
  {
@@ -2916,7 +3560,7 @@ index c477e72..4531760 100644
          const bool selected = (i == s_reorder_pick);
          if (selected) poom_arduboy_fill_rect(0, (int16_t)(y - 1), 128, POOM_MENU_SUB_HILITE_H, WHITE);
          draw_text_(2, y, categories[i], selected ? BLACK : WHITE, selected ? WHITE : BLACK);
-@@ -1978,8 +2033,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -1978,8 +2042,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
      if (s_screen == POOM_MENU_SCREEN_REORDER_PICK)
      {
          if (ev.button == BUTTON_B) { s_screen = POOM_MENU_SCREEN_SUBMENU; return; }
@@ -2927,7 +3571,7 @@ index c477e72..4531760 100644
          else if (ev.button == BUTTON_A)
          {
              s_sub_mode = s_reorder_pick;
-@@ -2025,11 +2080,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2025,11 +2089,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -2942,7 +3586,7 @@ index c477e72..4531760 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2061,11 +2116,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2061,11 +2125,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -2957,7 +3601,7 @@ index c477e72..4531760 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2168,6 +2223,12 @@ void app_poom_menu_principal(void)
+@@ -2168,6 +2232,12 @@ void app_poom_menu_principal(void)
          s_mode_index = POOM_MENU_MODE_GAMER;
          enter_submenu_();
      }
@@ -3013,15 +3657,15 @@ index a4c701e..e285f9a 100644
      }
 diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
 new file mode 100644
-index 0000000..1796f3e
+index 0000000..5abb5c1
 --- /dev/null
 +++ b/docs/THE_TRICK.md
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,91 @@
 +# THE TRICK
 +
 +ESP SDR has its own page: [TRICK_ESP_SDR.md](TRICK_ESP_SDR.md).
 +
-+RADAR and WIFI MAP only receive and scan. They have no compass or GPS, so
++RADAR and WIFI MAP only receive and scan. The POOM has no compass or GPS, so
 +directions are relative to you, and distances are estimates from signal
 +strength. Walls, bodies and transmit power can change a distance by a factor of
 +two or more.
@@ -3048,6 +3692,39 @@ index 0000000..1796f3e
 +where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 +devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 +
++## PEOPLE SCAN
++
++A sweep screen like the heartbeat sensor in games: a pulse runs outwards, blips
++show where people move, and a beep gets higher as the nearest one gets closer.
++
++The POOM's own radio cannot locate people, so this needs a **HLK-LD2450** 24 GHz
++radar module. It reports up to three moving targets, up to 6 m away and 60
++degrees to either side. It sends them over its own Bluetooth, so nothing is wired to
++the POOM. The module only needs 5 V power on its 5V and GND pins. Its supply
++should manage at least 200 mA. The POOM's Qwiic
++port does not suit it: that is I2C, and the radar speaks serial.
++
++1. Power the radar and open PEOPLE SCAN.
++2. Hold the radar next to the POOM until it is found, then press A. The POOM
++   remembers it and reconnects by itself from then on. To change radars, open
++   PEOPLE SCAN with the old one switched off and press RIGHT (FORGET).
++3. Point the side with the antennas where you want to look.
++
++| Button | Action |
++| --- | --- |
++| UP / DOWN | FLIP: swap left and right, if the radar is mounted upside down |
++| RIGHT | HELD: the radar is fixed to the POOM, so blips are hidden while you move. FIXED: the radar stands still on its own |
++
++What it cannot do:
++
++- It detects movement, not heartbeats. Pets, fans and curtains also show up, and
++  someone who keeps still fades out.
++- It is made to be mounted firmly. In the hand, stop and hold still to scan.
++- Walls and metal weaken or block it. Do not rely on it for safety or rescue.
++
++Without a radar, A starts a demo with invented blips. It is marked DEMO and NOT
++REAL the whole time.
++
 +## WIFI MAP
 +
 +1. Hold still for a moment, then walk with the POOM pointing where you walk.
@@ -3065,8 +3742,9 @@ index 0000000..1796f3e
 +
 +## Tests
 +
-+The direction, distance and address-memory logic has no hardware dependencies:
-+see `tests/host/test_trick_core.c` for the command that runs its tests.
++The direction, distance, address-memory and radar-decoding logic has no hardware
++dependencies: see `tests/host/test_trick_core.c` and `test_trick_ld2450.c` for
++the commands that run the tests.
 +
 +## Switched off: seen-before alert
 +
@@ -3469,5 +4147,117 @@ index 0000000..ce3042a
 +    test_seen_();
 +    test_text_and_addresses_();
 +    printf(s_failed ? "%d checks failed\n" : "trick_core: all checks passed\n", s_failed);
++    return (s_failed != 0) ? 1 : 0;
++}
+diff --git a/tests/host/test_trick_ld2450.c b/tests/host/test_trick_ld2450.c
+new file mode 100644
+index 0000000..aedf016
+--- /dev/null
++++ b/tests/host/test_trick_ld2450.c
+@@ -0,0 +1,106 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/*
++ * Host tests for the LD2450 decoder. From the_poom/:
++ *   cc -Wall -Wextra -Iapplications/poom_app_pack/include tests/host/test_trick_ld2450.c \
++ *      applications/poom_app_pack/src/trick_ld2450.c -o /tmp/test_trick_ld2450 && /tmp/test_trick_ld2450
++ */
++
++#include "trick_ld2450.h"
++
++#include <stdio.h>
++#include <string.h>
++
++static int s_failed;
++
++#define CHECK(cond)                                                \
++    do                                                             \
++    {                                                              \
++        if(!(cond))                                                \
++        {                                                          \
++            ++s_failed;                                            \
++            printf("FAIL %s:%d: %s\n", __func__, __LINE__, #cond); \
++        }                                                          \
++    } while(0)
++
++/* The worked example in the manufacturer's manual: one target at -782, 1713 mm, -16 cm/s. */
++static const uint8_t s_example[TRICK_LD2450_FRAME_LEN] = {
++    0xAA, 0xFF, 0x03, 0x00, 0x0E, 0x03, 0xB1, 0x86, 0x10, 0x00, 0x40, 0x01, 0, 0, 0,
++    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0, 0x55, 0xCC,
++};
++
++static int feed_(trick_ld2450_parser_t *p, const uint8_t *data, size_t len, trick_ld2450_scan_t *out)
++{
++    int frames = 0;
++    for(size_t i = 0U; i < len; ++i) frames += trick_ld2450_feed(p, data[i], out) ? 1 : 0;
++    return frames;
++}
++
++static void check_example_(const trick_ld2450_scan_t *s)
++{
++    CHECK(s->count == 1U);
++    CHECK((s->target[0].x_mm == -782) && (s->target[0].y_mm == 1713) && (s->target[0].speed_cms == -16));
++}
++
++static void test_frames_(void)
++{
++    trick_ld2450_parser_t p = {0};
++    trick_ld2450_scan_t s = {0};
++    uint8_t frame[TRICK_LD2450_FRAME_LEN];
++
++    CHECK(feed_(&p, s_example, sizeof(s_example), &s) == 1);
++    check_example_(&s);
++
++    /* Split anywhere, as Bluetooth packets may be. */
++    for(size_t cut = 1U; cut < sizeof(s_example); ++cut)
++    {
++        CHECK(feed_(&p, s_example, cut, &s) == 0);
++        CHECK(feed_(&p, &s_example[cut], sizeof(s_example) - cut, &s) == 1);
++        check_example_(&s);
++    }
++
++    /* Third slot only, on the right. */
++    (void)memset(frame, 0, sizeof(frame));
++    (void)memcpy(frame, s_example, 4U);
++    frame[20] = 0xE8; frame[21] = 0x83; /* +1000 */
++    frame[22] = 0xD0; frame[23] = 0x87; /* +2000 */
++    frame[28] = 0x55; frame[29] = 0xCC;
++    CHECK(feed_(&p, frame, sizeof(frame), &s) == 1);
++    CHECK((s.count == 1U) && (s.target[0].x_mm == 1000) && (s.target[0].y_mm == 2000));
++
++    (void)memset(&frame[4], 0, 24U); /* Nobody. */
++    CHECK(feed_(&p, frame, sizeof(frame), &s) == 1);
++    CHECK(s.count == 0U);
++}
++
++static void test_noise_(void)
++{
++    trick_ld2450_parser_t p = {0};
++    trick_ld2450_scan_t s = {0};
++    const uint8_t noise[] = {0x00, 0xAA, 0xAA, 0xFF, 0x03, 0xAA};
++    uint8_t bad[TRICK_LD2450_FRAME_LEN];
++
++    CHECK(feed_(&p, noise, sizeof(noise), &s) == 0);
++    CHECK(feed_(&p, s_example, sizeof(s_example), &s) == 1);
++    check_example_(&s);
++
++    /* A frame cut short must not swallow the whole frame after it. */
++    CHECK(feed_(&p, s_example, 17U, &s) == 0);
++    CHECK(feed_(&p, s_example, sizeof(s_example), &s) == 1);
++    check_example_(&s);
++
++    (void)memcpy(bad, s_example, sizeof(bad));
++    bad[28] = 0U;
++    CHECK(feed_(&p, bad, sizeof(bad), &s) == 0);
++    CHECK(feed_(&p, s_example, sizeof(s_example), &s) == 1);
++    check_example_(&s);
++}
++
++int main(void)
++{
++    test_frames_();
++    test_noise_();
++    printf(s_failed ? "%d checks failed\n" : "trick_ld2450: all checks passed\n", s_failed);
 +    return (s_failed != 0) ? 1 : 0;
 +}

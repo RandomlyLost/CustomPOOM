@@ -2,7 +2,7 @@
 
 ESP SDR has its own page: [TRICK_ESP_SDR.md](TRICK_ESP_SDR.md).
 
-RADAR and WIFI MAP only receive and scan. They have no compass or GPS, so
+RADAR and WIFI MAP only receive and scan. The POOM has no compass or GPS, so
 directions are relative to you, and distances are estimates from signal
 strength. Walls, bodies and transmit power can change a distance by a factor of
 two or more.
@@ -29,6 +29,39 @@ means the signal did not change enough during the turn, which is common indoors
 where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 
+## PEOPLE SCAN
+
+A sweep screen like the heartbeat sensor in games: a pulse runs outwards, blips
+show where people move, and a beep gets higher as the nearest one gets closer.
+
+The POOM's own radio cannot locate people, so this needs a **HLK-LD2450** 24 GHz
+radar module. It reports up to three moving targets, up to 6 m away and 60
+degrees to either side. It sends them over its own Bluetooth, so nothing is wired to
+the POOM. The module only needs 5 V power on its 5V and GND pins. Its supply
+should manage at least 200 mA. The POOM's Qwiic
+port does not suit it: that is I2C, and the radar speaks serial.
+
+1. Power the radar and open PEOPLE SCAN.
+2. Hold the radar next to the POOM until it is found, then press A. The POOM
+   remembers it and reconnects by itself from then on. To change radars, open
+   PEOPLE SCAN with the old one switched off and press RIGHT (FORGET).
+3. Point the side with the antennas where you want to look.
+
+| Button | Action |
+| --- | --- |
+| UP / DOWN | FLIP: swap left and right, if the radar is mounted upside down |
+| RIGHT | HELD: the radar is fixed to the POOM, so blips are hidden while you move. FIXED: the radar stands still on its own |
+
+What it cannot do:
+
+- It detects movement, not heartbeats. Pets, fans and curtains also show up, and
+  someone who keeps still fades out.
+- It is made to be mounted firmly. In the hand, stop and hold still to scan.
+- Walls and metal weaken or block it. Do not rely on it for safety or rescue.
+
+Without a radar, A starts a demo with invented blips. It is marked DEMO and NOT
+REAL the whole time.
+
 ## WIFI MAP
 
 1. Hold still for a moment, then walk with the POOM pointing where you walk.
@@ -46,8 +79,9 @@ UP / DOWN pick another access point.
 
 ## Tests
 
-The direction, distance and address-memory logic has no hardware dependencies:
-see `tests/host/test_trick_core.c` for the command that runs its tests.
+The direction, distance, address-memory and radar-decoding logic has no hardware
+dependencies: see `tests/host/test_trick_core.c` and `test_trick_ld2450.c` for
+the commands that run the tests.
 
 ## Switched off: seen-before alert
 

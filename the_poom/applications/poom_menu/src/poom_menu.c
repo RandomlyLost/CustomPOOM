@@ -1148,6 +1148,14 @@ static void action_trick_radar_(void)
     menu_trick_radar_show();
 }
 
+/** Shows moving people found by an external radar. */
+static void action_trick_people_(void)
+{
+    detach_menu_();
+    vTaskDelay(pdMS_TO_TICKS(180U));
+    menu_trick_people_show();
+}
+
 #if TRICK_SEEN_ENABLED
 /** Lists the addresses the radar remembers. */
 static void action_trick_seen_(void)
@@ -1412,6 +1420,7 @@ static const poom_menu_item_t s_apps_trick[] = {
     {"ESP SDR", action_esp_sdr_},
     {"WIFI MAP", action_trick_map_},
     {"RADAR", action_trick_radar_},
+    {"PEOPLE SCAN", action_trick_people_},
 #if TRICK_SEEN_ENABLED
     {"SEEN BEFORE", action_trick_seen_},
 #endif

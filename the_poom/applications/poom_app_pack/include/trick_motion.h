@@ -31,6 +31,9 @@ trick_motion_state_t trick_motion_state(void);
 /** Clockwise degrees from the starting direction, [0, 360). */
 float trick_motion_heading(void);
 
+/** True while the POOM is turning or being moved, and until it has been steady for a moment. */
+bool trick_motion_moving(void);
+
 /** Steps walked since the start. */
 uint32_t trick_motion_steps(void);
 

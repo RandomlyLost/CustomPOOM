@@ -87,6 +87,7 @@ The following tables follow the `s_apps_*` list order in
 | `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 | `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 | `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
+| `PEOPLE SCAN` | Shows moving people around an external HLK-LD2450 radar. See [menu_trick_people.c](src/menu_trick_people.c). |
 
 ### SETTINGS — Configuration and files
 
@@ -278,6 +279,7 @@ graph TD
     T --> T1[ESP SDR]
     T --> T2[WIFI MAP]
     T --> T3[RADAR]
+    T --> T4[PEOPLE SCAN]
 
     C --> C1[MIDI]
     C --> C2[CONTROL]
@@ -643,7 +645,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
   - **THE ZEN**: Creative and control applications
   - **THE GAMER**: Gaming and controller applications
   - **THE MAKER**: Development and prototyping tools
-  - **THE TRICK**: SDR, Wi-Fi map and radar
+  - **THE TRICK**: SDR, Wi-Fi map, radar and people scan
   - **SETTINGS**: System configuration and utilities
 
 ## Integration
