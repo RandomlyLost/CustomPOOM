@@ -1206,10 +1206,10 @@ index 0000000..f1d27da
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_radar.c b/applications/poom_app_pack/src/menu_trick_radar.c
 new file mode 100644
-index 0000000..eeb9a04
+index 0000000..d45c2ce
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_radar.c
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,533 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -1586,15 +1586,9 @@ index 0000000..eeb9a04
 +    }
 +
 +    if(!fresh_(d, now)) (void)snprintf(line, sizeof(line), "SIGNAL LOST");
-+    else (void)snprintf(line, sizeof(line), "~%d M  %d DBM", (int)lroundf(trick_distance_m(r->kind, d->channel, d->rssi)),
++    else (void)snprintf(line, sizeof(line), "EST %d M %dDBM", (int)lroundf(trick_distance_m(r->kind, d->channel, d->rssi)),
 +                        (int)lroundf(d->rssi));
-+    /* The compact font has no tilde. */
-+    if(line[0] == '~')
-+    {
-+        trick_ui_text(PANEL_X, 17, "ABOUT");
-+        trick_ui_text(PANEL_X + 24, 17, &line[1]);
-+    }
-+    else trick_ui_text(PANEL_X, 17, line);
++    trick_ui_text(PANEL_X, 17, line);
 +
 +    const trick_motion_state_t motion = trick_motion_state();
 +    const uint32_t now_s = (now / 1000U) + 1U;
@@ -1751,7 +1745,7 @@ index 0000000..eeb9a04
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_seen.c b/applications/poom_app_pack/src/menu_trick_seen.c
 new file mode 100644
-index 0000000..95b2ada
+index 0000000..0e0dd62
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_seen.c
 @@ -0,0 +1,125 @@
@@ -1804,7 +1798,7 @@ index 0000000..95b2ada
 +        if(e->name[0] != '\0') (void)snprintf(id, sizeof(id), "%s", e->name);
 +        else (void)snprintf(id, sizeof(id), "%02X%02X%02X%02X%02X%02X", e->addr[0], e->addr[1], e->addr[2], e->addr[3],
 +                            e->addr[4], e->addr[5]);
-+        (void)snprintf(line, sizeof(line), "%-14.14s%c%3u", id, ((e->flags & TRICK_SEEN_IGNORED) != 0U) ? 'm' : ' ',
++        (void)snprintf(line, sizeof(line), "%-13.13s %c%3u", id, ((e->flags & TRICK_SEEN_IGNORED) != 0U) ? 'M' : ' ',
 +                       (unsigned)((e->visits > 999U) ? 999U : e->visits));
 +        poom_arduboy_set_cursor(6, y);
 +        (void)poom_arduboy_print(line);
@@ -3005,7 +2999,7 @@ index a4c701e..e285f9a 100644
      }
 diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
 new file mode 100644
-index 0000000..48b9d35
+index 0000000..f0e38d7
 --- /dev/null
 +++ b/docs/THE_TRICK.md
 @@ -0,0 +1,62 @@
@@ -3049,7 +3043,7 @@ index 0000000..48b9d35
 +- Phones and many other devices change their Bluetooth address every few
 +  minutes. RADAR marks these CHANGING ADDRESS and does not remember them.
 +- SEEN BEFORE lists what is remembered with the number of visits. A mutes a
-+  device, such as your own router, and RIGHT clears the list.
++  device (marked M), such as your own router, and RIGHT clears the list.
 +- Up to 4096 addresses are kept in `/trick/seen.bin`; then the oldest go first.
 +
 +## WIFI MAP

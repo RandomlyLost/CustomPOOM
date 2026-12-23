@@ -47,7 +47,7 @@ static void draw_(const trick_seen_table_t *t, const uint16_t *order, uint16_t s
         if(e->name[0] != '\0') (void)snprintf(id, sizeof(id), "%s", e->name);
         else (void)snprintf(id, sizeof(id), "%02X%02X%02X%02X%02X%02X", e->addr[0], e->addr[1], e->addr[2], e->addr[3],
                             e->addr[4], e->addr[5]);
-        (void)snprintf(line, sizeof(line), "%-14.14s%c%3u", id, ((e->flags & TRICK_SEEN_IGNORED) != 0U) ? 'm' : ' ',
+        (void)snprintf(line, sizeof(line), "%-13.13s %c%3u", id, ((e->flags & TRICK_SEEN_IGNORED) != 0U) ? 'M' : ' ',
                        (unsigned)((e->visits > 999U) ? 999U : e->visits));
         poom_arduboy_set_cursor(6, y);
         (void)poom_arduboy_print(line);

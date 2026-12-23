@@ -38,7 +38,7 @@ use of RADAR; reopening it within ten minutes continues the same visit.
 - Phones and many other devices change their Bluetooth address every few
   minutes. RADAR marks these CHANGING ADDRESS and does not remember them.
 - SEEN BEFORE lists what is remembered with the number of visits. A mutes a
-  device, such as your own router, and RIGHT clears the list.
+  device (marked M), such as your own router, and RIGHT clears the list.
 - Up to 4096 addresses are kept in `/trick/seen.bin`; then the oldest go first.
 
 ## WIFI MAP

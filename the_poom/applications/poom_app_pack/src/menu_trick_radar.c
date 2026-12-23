@@ -374,15 +374,9 @@ static void draw_panel_(const radar_t *r, uint32_t now)
     }
 
     if(!fresh_(d, now)) (void)snprintf(line, sizeof(line), "SIGNAL LOST");
-    else (void)snprintf(line, sizeof(line), "~%d M  %d DBM", (int)lroundf(trick_distance_m(r->kind, d->channel, d->rssi)),
+    else (void)snprintf(line, sizeof(line), "EST %d M %dDBM", (int)lroundf(trick_distance_m(r->kind, d->channel, d->rssi)),
                         (int)lroundf(d->rssi));
-    /* The compact font has no tilde. */
-    if(line[0] == '~')
-    {
-        trick_ui_text(PANEL_X, 17, "ABOUT");
-        trick_ui_text(PANEL_X + 24, 17, &line[1]);
-    }
-    else trick_ui_text(PANEL_X, 17, line);
+    trick_ui_text(PANEL_X, 17, line);
 
     const trick_motion_state_t motion = trick_motion_state();
     const uint32_t now_s = (now / 1000U) + 1U;
