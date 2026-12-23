@@ -2,7 +2,7 @@
 // Copyright (c) 2026 THE POOM
 
 /*
- * THE TRICK > PEOPLE SCAN
+ * THE TRICK > HEARTBEAT SENSOR
  *
  * A sweep screen for a HLK-LD2450 24 GHz radar, which reports the position of up to three moving
  * targets within 6 m and 60 degrees to either side. The POOM's own radio cannot do this. The radar
@@ -359,10 +359,10 @@ static void draw_(people_view_t view, const trick_ld2450_scan_t *scan, const cha
 
     switch(view)
     {
-        case PEOPLE_LIVE: trick_ui_finish("PEOPLE SCAN", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
-        case PEOPLE_DEMO: trick_ui_finish("PEOPLE SCAN", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
-        case PEOPLE_OFFER: trick_ui_finish("PEOPLE SCAN", NULL, NULL, "USE", NULL, "BACK"); break;
-        default: trick_ui_finish("PEOPLE SCAN", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
+        case PEOPLE_LIVE: trick_ui_finish("HEARTBEAT SENSOR", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
+        case PEOPLE_DEMO: trick_ui_finish("HEARTBEAT SENSOR", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
+        case PEOPLE_OFFER: trick_ui_finish("HEARTBEAT SENSOR", NULL, NULL, "USE", NULL, "BACK"); break;
+        default: trick_ui_finish("HEARTBEAT SENSOR", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
     }
 }
 
@@ -384,7 +384,7 @@ static void people_task_(void *arg)
     if((r == NULL) || (r->lock == NULL))
     {
         free(r);
-        trick_ui_message("PEOPLE SCAN", "NOT ENOUGH MEMORY", "");
+        trick_ui_message("HEARTBEAT SENSOR", "NOT ENOUGH MEMORY", "");
         while(trick_ui_button(1000U) != BUTTON_B) {}
         trick_ui_leave();
         return;
@@ -469,7 +469,7 @@ static void people_task_(void *arg)
         last_phase = phase;
     }
 
-    trick_ui_message("PEOPLE SCAN", "CLOSING...", "");
+    trick_ui_message("HEARTBEAT SENSOR", "CLOSING...", "");
     r->stop = true;
     while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
     s_p = NULL;

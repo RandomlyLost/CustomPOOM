@@ -3,7 +3,7 @@
 
 /**
  * @file menu_trick.h
- * @brief THE TRICK tools: WIFI MAP, RADAR, PEOPLE SCAN and SEEN BEFORE.
+ * @brief THE TRICK tools: WIFI MAP, RADAR, HEARTBEAT SENSOR and SEEN BEFORE.
  *
  * Each call opens its screen and returns; B publishes the menu-resume topic on the way out.
  */

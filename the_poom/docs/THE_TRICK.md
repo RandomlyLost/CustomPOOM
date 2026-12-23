@@ -29,7 +29,7 @@ means the signal did not change enough during the turn, which is common indoors
 where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 
-## PEOPLE SCAN
+## HEARTBEAT SENSOR
 
 A sweep screen like the heartbeat sensor in games: a pulse runs outwards, blips
 show where people move, and a beep gets higher as the nearest one gets closer.
@@ -41,10 +41,10 @@ the POOM. The module only needs 5 V power on its 5V and GND pins. Its supply
 should manage at least 200 mA. The POOM's Qwiic
 port does not suit it: that is I2C, and the radar speaks serial.
 
-1. Power the radar and open PEOPLE SCAN.
+1. Power the radar and open HEARTBEAT SENSOR.
 2. Hold the radar next to the POOM until it is found, then press A. The POOM
    remembers it and reconnects by itself from then on. To change radars, open
-   PEOPLE SCAN with the old one switched off and press RIGHT (FORGET).
+   HEARTBEAT SENSOR with the old one switched off and press RIGHT (FORGET).
 3. Point the side with the antennas where you want to look.
 
 | Button | Action |

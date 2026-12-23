@@ -7,7 +7,7 @@ One flash gives you the normal POOM firmware with a new main menu, **THE TRICK**
 | **ESP SDR** | Restarts into ESP-SDR, which turns the ESP32-C5 radio into a receive-only SDR you view on a computer over USB. |
 | **WIFI MAP** | Draws the path you walk and estimates where the Wi-Fi access points are. |
 | **RADAR** | Shows the estimated distance and direction of Wi-Fi access points and Bluetooth LE devices |
-| **PEOPLE SCAN** | A sweep screen like a game heartbeat sensor, showing moving people up to 6 m ahead. Needs an extra HLK-LD2450 radar; without it there is only a labelled demo. |
+| **HEARTBEAT SENSOR** | A sweep screen like a game heartbeat sensor, showing moving people up to 6 m ahead. Needs an extra HLK-LD2450 radar; without it there is only a labelled demo. |
 
 How to use the last three, and what they cannot do: [`the_poom/docs/THE_TRICK.md`](the_poom/docs/THE_TRICK.md).
 

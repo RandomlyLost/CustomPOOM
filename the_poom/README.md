@@ -176,7 +176,7 @@ See [docs/THE_TRICK.md](docs/THE_TRICK.md).
 | `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 | `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
 | `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
-| `PEOPLE SCAN` | Shows moving people around an external HLK-LD2450 radar, connected over Bluetooth. |
+| `HEARTBEAT SENSOR` | Shows moving people around an external HLK-LD2450 radar, connected over Bluetooth. |
 
 #### SETTINGS
 

@@ -1420,7 +1420,7 @@ static const poom_menu_item_t s_apps_trick[] = {
     {"ESP SDR", action_esp_sdr_},
     {"WIFI MAP", action_trick_map_},
     {"RADAR", action_trick_radar_},
-    {"PEOPLE SCAN", action_trick_people_},
+    {"HEARTBEAT SENSOR", action_trick_people_},
 #if TRICK_SEEN_ENABLED
     {"SEEN BEFORE", action_trick_seen_},
 #endif

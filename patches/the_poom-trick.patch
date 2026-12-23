@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 4e18bc8..aa580a4 100644
+index 4e18bc8..dfacf67 100644
 --- a/README.md
 +++ b/README.md
 @@ -59,7 +59,7 @@ The firmware is split into two main layers:
@@ -33,13 +33,13 @@ index 4e18bc8..aa580a4 100644
 +| `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 +| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
 +| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
-+| `PEOPLE SCAN` | Shows moving people around an external HLK-LD2450 radar, connected over Bluetooth. |
++| `HEARTBEAT SENSOR` | Shows moving people around an external HLK-LD2450 radar, connected over Bluetooth. |
 +
  #### SETTINGS
  
  | Application | What it does |
 diff --git a/applications/poom_app_pack/README.md b/applications/poom_app_pack/README.md
-index ba438fb..6be945e 100644
+index ba438fb..c09f83b 100644
 --- a/applications/poom_app_pack/README.md
 +++ b/applications/poom_app_pack/README.md
 @@ -80,6 +80,15 @@ The following tables follow the `s_apps_*` list order in
@@ -53,7 +53,7 @@ index ba438fb..6be945e 100644
 +| `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 +| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 +| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
-+| `PEOPLE SCAN` | Shows moving people around an external HLK-LD2450 radar. See [menu_trick_people.c](src/menu_trick_people.c). |
++| `HEARTBEAT SENSOR` | Shows moving people around an external HLK-LD2450 radar. See [menu_trick_people.c](src/menu_trick_people.c). |
 +
  ### SETTINGS — Configuration and files
  
@@ -91,7 +91,7 @@ index ba438fb..6be945e 100644
 +    T --> T1[ESP SDR]
 +    T --> T2[WIFI MAP]
 +    T --> T3[RADAR]
-+    T --> T4[PEOPLE SCAN]
++    T --> T4[HEARTBEAT SENSOR]
 +
      C --> C1[MIDI]
      C --> C2[CONTROL]
@@ -100,7 +100,7 @@ index ba438fb..6be945e 100644
    - **THE ZEN**: Creative and control applications
    - **THE GAMER**: Gaming and controller applications
    - **THE MAKER**: Development and prototyping tools
-+  - **THE TRICK**: SDR, Wi-Fi map, radar and people scan
++  - **THE TRICK**: SDR, Wi-Fi map, radar and heartbeat sensor
    - **SETTINGS**: System configuration and utilities
  
  ## Integration
@@ -140,7 +140,7 @@ index 0000000..3d1ddeb
 +#endif /* MENU_BEAST_SDR_H */
 diff --git a/applications/poom_app_pack/include/menu_trick.h b/applications/poom_app_pack/include/menu_trick.h
 new file mode 100644
-index 0000000..ab66553
+index 0000000..7e0c734
 --- /dev/null
 +++ b/applications/poom_app_pack/include/menu_trick.h
 @@ -0,0 +1,34 @@
@@ -149,7 +149,7 @@ index 0000000..ab66553
 +
 +/**
 + * @file menu_trick.h
-+ * @brief THE TRICK tools: WIFI MAP, RADAR, PEOPLE SCAN and SEEN BEFORE.
++ * @brief THE TRICK tools: WIFI MAP, RADAR, HEARTBEAT SENSOR and SEEN BEFORE.
 + *
 + * Each call opens its screen and returns; B publishes the menu-resume topic on the way out.
 + */
@@ -1279,7 +1279,7 @@ index 0000000..f1d27da
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_people.c b/applications/poom_app_pack/src/menu_trick_people.c
 new file mode 100644
-index 0000000..5ff1d37
+index 0000000..6982ce2
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_people.c
 @@ -0,0 +1,487 @@
@@ -1287,7 +1287,7 @@ index 0000000..5ff1d37
 +// Copyright (c) 2026 THE POOM
 +
 +/*
-+ * THE TRICK > PEOPLE SCAN
++ * THE TRICK > HEARTBEAT SENSOR
 + *
 + * A sweep screen for a HLK-LD2450 24 GHz radar, which reports the position of up to three moving
 + * targets within 6 m and 60 degrees to either side. The POOM's own radio cannot do this. The radar
@@ -1644,10 +1644,10 @@ index 0000000..5ff1d37
 +
 +    switch(view)
 +    {
-+        case PEOPLE_LIVE: trick_ui_finish("PEOPLE SCAN", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
-+        case PEOPLE_DEMO: trick_ui_finish("PEOPLE SCAN", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
-+        case PEOPLE_OFFER: trick_ui_finish("PEOPLE SCAN", NULL, NULL, "USE", NULL, "BACK"); break;
-+        default: trick_ui_finish("PEOPLE SCAN", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
++        case PEOPLE_LIVE: trick_ui_finish("HEARTBEAT SENSOR", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
++        case PEOPLE_DEMO: trick_ui_finish("HEARTBEAT SENSOR", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
++        case PEOPLE_OFFER: trick_ui_finish("HEARTBEAT SENSOR", NULL, NULL, "USE", NULL, "BACK"); break;
++        default: trick_ui_finish("HEARTBEAT SENSOR", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
 +    }
 +}
 +
@@ -1669,7 +1669,7 @@ index 0000000..5ff1d37
 +    if((r == NULL) || (r->lock == NULL))
 +    {
 +        free(r);
-+        trick_ui_message("PEOPLE SCAN", "NOT ENOUGH MEMORY", "");
++        trick_ui_message("HEARTBEAT SENSOR", "NOT ENOUGH MEMORY", "");
 +        while(trick_ui_button(1000U) != BUTTON_B) {}
 +        trick_ui_leave();
 +        return;
@@ -1754,7 +1754,7 @@ index 0000000..5ff1d37
 +        last_phase = phase;
 +    }
 +
-+    trick_ui_message("PEOPLE SCAN", "CLOSING...", "");
++    trick_ui_message("HEARTBEAT SENSOR", "CLOSING...", "");
 +    r->stop = true;
 +    while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
 +    s_p = NULL;
@@ -3420,7 +3420,7 @@ index 0000000..d83e3da
 +  };
 +}
 diff --git a/applications/poom_menu/src/poom_menu.c b/applications/poom_menu/src/poom_menu.c
-index c477e72..4855ad3 100644
+index c477e72..3d80091 100644
 --- a/applications/poom_menu/src/poom_menu.c
 +++ b/applications/poom_menu/src/poom_menu.c
 @@ -60,6 +60,7 @@
@@ -3511,7 +3511,7 @@ index c477e72..4855ad3 100644
 +    {"ESP SDR", action_esp_sdr_},
 +    {"WIFI MAP", action_trick_map_},
 +    {"RADAR", action_trick_radar_},
-+    {"PEOPLE SCAN", action_trick_people_},
++    {"HEARTBEAT SENSOR", action_trick_people_},
 +#if TRICK_SEEN_ENABLED
 +    {"SEEN BEFORE", action_trick_seen_},
 +#endif
@@ -3657,7 +3657,7 @@ index a4c701e..e285f9a 100644
      }
 diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
 new file mode 100644
-index 0000000..5abb5c1
+index 0000000..e4a5eda
 --- /dev/null
 +++ b/docs/THE_TRICK.md
 @@ -0,0 +1,91 @@
@@ -3692,7 +3692,7 @@ index 0000000..5abb5c1
 +where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 +devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 +
-+## PEOPLE SCAN
++## HEARTBEAT SENSOR
 +
 +A sweep screen like the heartbeat sensor in games: a pulse runs outwards, blips
 +show where people move, and a beep gets higher as the nearest one gets closer.
@@ -3704,10 +3704,10 @@ index 0000000..5abb5c1
 +should manage at least 200 mA. The POOM's Qwiic
 +port does not suit it: that is I2C, and the radar speaks serial.
 +
-+1. Power the radar and open PEOPLE SCAN.
++1. Power the radar and open HEARTBEAT SENSOR.
 +2. Hold the radar next to the POOM until it is found, then press A. The POOM
 +   remembers it and reconnects by itself from then on. To change radars, open
-+   PEOPLE SCAN with the old one switched off and press RIGHT (FORGET).
++   HEARTBEAT SENSOR with the old one switched off and press RIGHT (FORGET).
 +3. Point the side with the antennas where you want to look.
 +
 +| Button | Action |
