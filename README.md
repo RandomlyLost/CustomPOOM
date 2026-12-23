@@ -71,6 +71,7 @@ would overwrite POOM with plain ESP-SDR. The viewer page is fine.
 | `sd-card/apps/ESP_SDR.bin` | Copy to the SD card's `/apps` folder. |
 | `the_poom/` | POOM source ([The-POOM/the_poom](https://github.com/The-POOM/the_poom) at `23b9b1f`, with submodules) plus THE TRICK. See `the_poom/docs/THE_TRICK.md` and `TRICK_ESP_SDR.md`. |
 | `esp-sdr/` | ESP-SDR source ([ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) at `3ab3b65`, with esp-dsp) plus an opt-in POOM build. |
+| `zone-sender/` | Program for ESP32 boards that act as zones for HEARTBEAT SENSOR. |
 | `patches/` | The same changes as patches against those upstream commits. |
 
 POOM changes: THE TRICK menu with its art and tools, step-counter access in
