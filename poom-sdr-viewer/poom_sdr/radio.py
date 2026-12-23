@@ -134,7 +134,7 @@ class Link:
                     self.buf += window[k + len(marker) + 1:]
                     return
         raise RadioError(
-            "ESP SDR did not answer. On the POOM, open THE BEAST > ESP SDR and press A, "
+            "ESP SDR did not answer. On the POOM, open THE TRICK > ESP SDR and press A, "
             "then connect again. Close any other SDR app or browser tab using the port.")
 
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Flashes POOM + THE BEAST > ESP SDR onto a POOM (ESP32-C5, 8 MB) from a Mac.
+# Flashes POOM + THE TRICK menu onto a POOM (ESP32-C5, 8 MB) from a Mac.
 # Writes only the bootloader, partition table, OTA selector, POOM (ota_0) and
 # ESP SDR (ota_1). Your POOM settings and internal files are not erased.
 #
@@ -47,4 +47,4 @@ cd "$FW"
   --before default-reset --after hard-reset write-flash @flash_args
 
 echo
-echo "Done. POOM restarts on its own. Find ESP SDR at the top of THE BEAST."
+echo "Done. POOM restarts on its own. THE TRICK is in the main menu, before SETTINGS."

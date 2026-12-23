@@ -85,6 +85,7 @@
 #include "menu_sniffer_device.h"
 #include "menu_ssid_spam.h"
 #include "menu_tone.h"
+#include "menu_trick.h"
 #include "menu_tv_off.h"
 #include "menu_ir_identify.h"
 #include "menu_remote_suite.h"
@@ -173,9 +174,12 @@ static volatile poom_menu_screen_t s_screen = POOM_MENU_SCREEN_MAIN;
 
 static volatile uint8_t s_arrow_tick = 0;
 static volatile uint8_t s_mode_index = 0;
-/** Index of THE GAMER in the main menu (see poom_menu_icons.cpp). */
-#define POOM_MENU_MODE_BEAST 0U
+/** Main menu indices (see poom_menu_icons.cpp). */
 #define POOM_MENU_MODE_GAMER 2U
+#define POOM_MENU_MODE_TRICK 4U
+#define POOM_MENU_MODE_SETTINGS 5U
+/** MOVE MENU offers every category before SETTINGS. */
+#define POOM_MENU_REORDER_COUNT POOM_MENU_MODE_SETTINGS
 static volatile uint8_t s_flash_timer = 0;
 
 static volatile uint8_t s_sub_mode = 0;
@@ -1119,15 +1123,39 @@ static void action_scanner_core_(void)
     menu_scanner_core_show();
 }
 
-/** Opens the live Wi-Fi channel spectrum instrument. */
-/** THE BEAST > ESP SDR: reboots into the ESP-SDR image kept in ota_1. */
-static void action_beast_sdr_(void)
+/** THE TRICK > ESP SDR: reboots into the ESP-SDR image kept in ota_1. */
+static void action_esp_sdr_(void)
 {
     detach_menu_();
     vTaskDelay(pdMS_TO_TICKS(180U));
     menu_beast_sdr_show();
 }
 
+/** Draws a map of the Wi-Fi networks around a walk. */
+static void action_trick_map_(void)
+{
+    detach_menu_();
+    vTaskDelay(pdMS_TO_TICKS(180U));
+    menu_trick_map_show();
+}
+
+/** Shows distance and direction of nearby devices and alerts on known addresses. */
+static void action_trick_radar_(void)
+{
+    detach_menu_();
+    vTaskDelay(pdMS_TO_TICKS(180U));
+    menu_trick_radar_show();
+}
+
+/** Lists the addresses the radar remembers. */
+static void action_trick_seen_(void)
+{
+    detach_menu_();
+    vTaskDelay(pdMS_TO_TICKS(180U));
+    menu_trick_seen_show();
+}
+
+/** Opens the live Wi-Fi channel spectrum instrument. */
 static void action_spectrum_(void)
 {
     printf("[SPECTRUM] menu action\n");
@@ -1295,7 +1323,6 @@ static void action_lua_(void)
 // ==============================================================
 
 static const poom_menu_item_t s_apps_beast[] = {
-    {"ESP SDR", action_beast_sdr_},
     {"CLI", action_cli_nfc_},
 #if CONFIG_OPENTHREAD_ENABLED && CONFIG_OPENTHREAD_CLI
     {"OPENTHREAD CLI", action_cli_ot_},
@@ -1378,6 +1405,13 @@ static const poom_menu_item_t s_apps_maker[] = {
     {"EDGE AI", action_edge_ai_},
 };
 
+static const poom_menu_item_t s_apps_trick[] = {
+    {"ESP SDR", action_esp_sdr_},
+    {"WIFI MAP", action_trick_map_},
+    {"RADAR", action_trick_radar_},
+    {"SEEN BEFORE", action_trick_seen_},
+};
+
 static const poom_menu_item_t s_apps_settings[] = {
     {s_btn_sound_label, action_btn_sound_toggle_},
     {"DFU", action_dfu_},
@@ -1401,16 +1435,17 @@ static const poom_menu_submenu_t s_submenus[] = {
     {.header = "THE ZEN", .items = s_apps_zen, .count = (uint8_t)(sizeof(s_apps_zen) / sizeof(s_apps_zen[0]))},
     {.header = "THE GAMER", .items = s_apps_gamer, .count = (uint8_t)(sizeof(s_apps_gamer) / sizeof(s_apps_gamer[0]))},
     {.header = "THE MAKER", .items = s_apps_maker, .count = (uint8_t)(sizeof(s_apps_maker) / sizeof(s_apps_maker[0]))},
+    {.header = "THE TRICK", .items = s_apps_trick, .count = (uint8_t)(sizeof(s_apps_trick) / sizeof(s_apps_trick[0]))},
     {.header = "SETTINGS", .items = s_apps_settings, .count = (uint8_t)(sizeof(s_apps_settings) / sizeof(s_apps_settings[0]))},
 };
 
 /* Persist independent permutations, never application data or targets. */
 #define MENU_MAX_ITEMS 48
-#define MENU_ORDER_MODES 5
+#define MENU_ORDER_MODES 6
 static uint8_t s_order[MENU_ORDER_MODES][MENU_MAX_ITEMS];
 static bool s_reordering = false;
 static uint8_t s_original[MENU_MAX_ITEMS];
-static const char *s_order_keys[MENU_ORDER_MODES] = {"beast", "zen", "gamer", "maker", "settings"};
+static const char *s_order_keys[MENU_ORDER_MODES] = {"beast", "zen", "gamer", "maker", "trick", "settings"};
 
 static void menu_order_defaults_(uint8_t mode)
 {
@@ -1772,12 +1807,16 @@ static void render_sleep_time_(void)
 
 static void render_reorder_picker_(void)
 {
-    static const char *const categories[4] = {"THE BEAST", "THE ZEN", "THE GAMER", "THE MAKER"};
+    static const char *const categories[POOM_MENU_REORDER_COUNT] = {"THE BEAST", "THE ZEN", "THE GAMER",
+                                                                    "THE MAKER", "THE TRICK"};
+    const uint8_t top = (s_reorder_pick < POOM_MENU_SUB_VISIBLE_ROWS)
+                            ? 0U : (uint8_t)(s_reorder_pick - POOM_MENU_SUB_VISIBLE_ROWS + 1U);
     poom_arduboy_clear();
     draw_header_("MOVE MENU");
-    for (uint8_t i = 0; i < 4; ++i)
+    for (uint8_t row = 0; row < POOM_MENU_SUB_VISIBLE_ROWS; ++row)
     {
-        const int16_t y = (int16_t)(POOM_MENU_SUB_LIST_Y0 + i * POOM_MENU_SUB_ROW_STEP);
+        const uint8_t i = (uint8_t)(top + row);
+        const int16_t y = (int16_t)(POOM_MENU_SUB_LIST_Y0 + row * POOM_MENU_SUB_ROW_STEP);
         const bool selected = (i == s_reorder_pick);
         if (selected) poom_arduboy_fill_rect(0, (int16_t)(y - 1), 128, POOM_MENU_SUB_HILITE_H, WHITE);
         draw_text_(2, y, categories[i], selected ? BLACK : WHITE, selected ? WHITE : BLACK);
@@ -1989,8 +2028,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
     if (s_screen == POOM_MENU_SCREEN_REORDER_PICK)
     {
         if (ev.button == BUTTON_B) { s_screen = POOM_MENU_SCREEN_SUBMENU; return; }
-        if (ev.button == BUTTON_UP) s_reorder_pick = (uint8_t)((s_reorder_pick + 3U) % 4U);
-        else if (ev.button == BUTTON_DOWN) s_reorder_pick = (uint8_t)((s_reorder_pick + 1U) % 4U);
+        if (ev.button == BUTTON_UP) s_reorder_pick = (uint8_t)((s_reorder_pick + POOM_MENU_REORDER_COUNT - 1U) % POOM_MENU_REORDER_COUNT);
+        else if (ev.button == BUTTON_DOWN) s_reorder_pick = (uint8_t)((s_reorder_pick + 1U) % POOM_MENU_REORDER_COUNT);
         else if (ev.button == BUTTON_A)
         {
             s_sub_mode = s_reorder_pick;
@@ -2036,11 +2075,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
             s_reordering = false;
             if (s_reorder_from_settings) {
                 s_reorder_from_settings = false;
-                s_sub_mode = 4;
+                s_sub_mode = POOM_MENU_MODE_SETTINGS;
                 s_sub_selected = 0;
-                for (uint8_t pos = 0; pos < s_submenus[4].count; ++pos)
+                for (uint8_t pos = 0; pos < s_submenus[POOM_MENU_MODE_SETTINGS].count; ++pos)
                 {
-                    if (menu_order_index_(4, pos) == 3U) { s_sub_selected = pos; break; }
+                    if (menu_order_index_(POOM_MENU_MODE_SETTINGS, pos) == 3U) { s_sub_selected = pos; break; }
                 }
                 s_sub_scroll = 0;
             }
@@ -2072,11 +2111,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
             s_reordering = false;
             if (s_reorder_from_settings) {
                 s_reorder_from_settings = false;
-                s_sub_mode = 4;
+                s_sub_mode = POOM_MENU_MODE_SETTINGS;
                 s_sub_selected = 0;
-                for (uint8_t pos = 0; pos < s_submenus[4].count; ++pos)
+                for (uint8_t pos = 0; pos < s_submenus[POOM_MENU_MODE_SETTINGS].count; ++pos)
                 {
-                    if (menu_order_index_(4, pos) == 3U) { s_sub_selected = pos; break; }
+                    if (menu_order_index_(POOM_MENU_MODE_SETTINGS, pos) == 3U) { s_sub_selected = pos; break; }
                 }
                 s_sub_scroll = 0;
             }
@@ -2179,10 +2218,10 @@ void app_poom_menu_principal(void)
         s_mode_index = POOM_MENU_MODE_GAMER;
         enter_submenu_();
     }
-    /* Leaving THE BEAST > ESP SDR lands back in THE BEAST. */
+    /* Leaving THE TRICK > ESP SDR lands back in THE TRICK. */
     else if (poom_boot_policy_returned_from_sdr())
     {
-        s_mode_index = POOM_MENU_MODE_BEAST;
+        s_mode_index = POOM_MENU_MODE_TRICK;
         enter_submenu_();
     }
 

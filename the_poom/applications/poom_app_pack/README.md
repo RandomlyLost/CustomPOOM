@@ -80,6 +80,15 @@ The following tables follow the `s_apps_*` list order in
 | `LUA` | Selects and runs `.lua` scripts from SD. The initial path is `/sdcard/main.lua`. | [menu_lua.c](src/menu_lua.c) |
 | `EDGE AI` | Runs the Edge Impulse integration and shows embedded-model status and results. | [menu_edge_impulse.c](src/menu_edge_impulse.c) |
 
+### THE TRICK — SDR, map and radar
+
+| Application | What it does |
+| --- | --- |
+| `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
+| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
+| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
+| `SEEN BEFORE` | Shows the remembered addresses. See [menu_trick_seen.c](src/menu_trick_seen.c). |
+
 ### SETTINGS — Configuration and files
 
 | Menu option | Function | Screen |
@@ -123,7 +132,7 @@ Each app:
 
 ## Purpose
 
-- Provide a curated set of apps grouped by domain (THE BEAST / THE ZEN / THE GAMER / THE MAKER / SETTINGS)
+- Provide a curated set of apps grouped by domain (THE BEAST / THE ZEN / THE GAMER / THE MAKER / THE TRICK / SETTINGS)
 - Offer a consistent, small-screen UI pattern (list selection, status screens, simple editors)
 - Encapsulate subsystem lifecycles so apps can be started and stopped safely
 
@@ -233,7 +242,7 @@ applications/poom_app_pack/
 
 ## Menu Structure
 
-The launcher (`applications/poom_menu/`) exposes these apps in 5 main categories.
+The launcher (`applications/poom_menu/`) exposes these apps in 6 main categories.
 The tables above preserve menu order and describe conditional entries.
 
 ```mermaid
@@ -242,6 +251,7 @@ graph TD
     A --> C[THE ZEN]
     A --> D[THE GAMER]
     A --> E[THE MAKER]
+    A --> T[THE TRICK]
     A --> F[SETTINGS]
 
     B --> B1[DEAUTH]
@@ -265,6 +275,11 @@ graph TD
     B --> B17[PROBE REQ]
     B --> B18[OPENTHREAD CLI - conditional]
     B --> B19[CLI ZIGBEE - conditional]
+
+    T --> T1[ESP SDR]
+    T --> T2[WIFI MAP]
+    T --> T3[RADAR]
+    T --> T4[SEEN BEFORE]
 
     C --> C1[MIDI]
     C --> C2[CONTROL]
@@ -630,6 +645,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
   - **THE ZEN**: Creative and control applications
   - **THE GAMER**: Gaming and controller applications
   - **THE MAKER**: Development and prototyping tools
+  - **THE TRICK**: SDR, Wi-Fi map, radar and address memory
   - **SETTINGS**: System configuration and utilities
 
 ## Integration

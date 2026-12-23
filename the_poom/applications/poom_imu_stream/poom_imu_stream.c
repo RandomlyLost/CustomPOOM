@@ -361,3 +361,24 @@ bool poom_imu_stream_read_data(poom_imu_data_t* out)
 
     return has_new_data;
 }
+
+bool poom_imu_stream_steps_start(void)
+{
+    /* Report after 3 regular steps instead of the default 6, so short walks count. */
+    return lsm6ds3tr_c_pedo_debounce_steps_set(&s_dev_ctx, 3U) == 0 &&
+           lsm6ds3tr_c_pedo_sens_set(&s_dev_ctx, PROPERTY_ENABLE) == 0 &&
+           lsm6ds3tr_c_pedo_step_reset_set(&s_dev_ctx, PROPERTY_ENABLE) == 0 &&
+           lsm6ds3tr_c_pedo_step_reset_set(&s_dev_ctx, PROPERTY_DISABLE) == 0;
+}
+
+bool poom_imu_stream_steps_read(uint16_t* out)
+{
+    uint8_t raw[2] = {0};
+
+    if((out == NULL) ||
+       (lsm6ds3tr_c_read_reg(&s_dev_ctx, LSM6DS3TR_C_STEP_COUNTER_L, raw, 2) != 0))
+        return false;
+
+    *out = (uint16_t)(raw[0] | ((uint16_t)raw[1] << 8));
+    return true;
+}

@@ -1,12 +1,12 @@
 diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
-index bb82010..d71b976 100644
+index bb82010..7103b80 100644
 --- a/main/CMakeLists.txt
 +++ b/main/CMakeLists.txt
 @@ -65,6 +65,15 @@ if(IDF_TARGET STREQUAL "esp32c61" OR IDF_TARGET STREQUAL "esp32s31")
      list(APPEND sources "common/burst_gain_table.c")
  endif()
  
-+# THE BEAST > ESP SDR: build for the POOM launcher (see poom/poom_beast.h).
++# THE TRICK > ESP SDR: build for the POOM launcher (see poom/poom_beast.h).
 +# Requirements cannot depend on Kconfig values (early expansion), so the I2C
 +# driver is always listed; the sources only build in the POOM configuration.
 +list(APPEND target_includes "poom")
@@ -19,7 +19,7 @@ index bb82010..d71b976 100644
      LDFRAGMENTS ${fragments}
      PRIV_INCLUDE_DIRS "common" ${target_includes} "diagnostics"
 diff --git a/main/Kconfig.projbuild b/main/Kconfig.projbuild
-index a259644..2233b94 100644
+index a259644..b77a1ec 100644
 --- a/main/Kconfig.projbuild
 +++ b/main/Kconfig.projbuild
 @@ -55,3 +55,17 @@ menu "ESP-SDR transport"
@@ -27,10 +27,10 @@ index a259644..2233b94 100644
  
  endmenu
 +
-+menu "POOM launcher (THE BEAST)"
++menu "POOM launcher (THE TRICK)"
 +
 +    config ESP_SDR_POOM_BEAST
-+        bool "Build as THE BEAST > ESP SDR for the POOM ESP32-C5"
++        bool "Build as THE TRICK > ESP SDR for the POOM ESP32-C5"
 +        depends on IDF_TARGET_ESP32C5
 +        default n
 +        help
@@ -95,13 +95,13 @@ index e083dfa..80cdebc 100644
      ESP_ERROR_CHECK(esp_event_loop_create_default());
 diff --git a/main/poom/poom_beast.c b/main/poom/poom_beast.c
 new file mode 100644
-index 0000000..048a462
+index 0000000..8b4cf69
 --- /dev/null
 +++ b/main/poom/poom_beast.c
 @@ -0,0 +1,196 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//
-+// POOM integration for ESP-SDR ("THE BEAST > ESP SDR"). See poom_beast.h.
++// POOM integration for ESP-SDR ("THE TRICK > ESP SDR"). See poom_beast.h.
 +
 +#include "poom_beast.h"
 +
@@ -251,7 +251,7 @@ index 0000000..048a462
 +}
 +
 +static const char *const s_running_screen[8] = {
-+    "  THE BEAST: ESP SDR ",
++    "  THE TRICK: ESP SDR ",
 +    "",
 +    "Plug USB into a",
 +    "computer, then open",
@@ -262,7 +262,7 @@ index 0000000..048a462
 +};
 +
 +static const char *const s_leaving_screen[8] = {
-+    "  THE BEAST: ESP SDR ",
++    "  THE TRICK: ESP SDR ",
 +    "",
 +    "",
 +    "  Back to POOM...",
@@ -297,13 +297,13 @@ index 0000000..048a462
 +#endif /* CONFIG_ESP_SDR_POOM_BEAST */
 diff --git a/main/poom/poom_beast.h b/main/poom/poom_beast.h
 new file mode 100644
-index 0000000..bf446aa
+index 0000000..2f8e261
 --- /dev/null
 +++ b/main/poom/poom_beast.h
 @@ -0,0 +1,28 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//
-+// POOM integration for ESP-SDR ("THE BEAST > ESP SDR").
++// POOM integration for ESP-SDR ("THE TRICK > ESP SDR").
 +//
 +// When CONFIG_ESP_SDR_POOM_BEAST is set, this firmware is built to run from the
 +// POOM launcher's ota_1 slot on the POOM ESP32-C5 board:
@@ -441,11 +441,11 @@ index 0000000..c1ac3e9
 +};
 diff --git a/sdkconfig.defaults.esp32c5-poom b/sdkconfig.defaults.esp32c5-poom
 new file mode 100644
-index 0000000..5bbc666
+index 0000000..e75f055
 --- /dev/null
 +++ b/sdkconfig.defaults.esp32c5-poom
 @@ -0,0 +1,11 @@
-+# THE BEAST > ESP SDR: ESP-SDR built for the POOM launcher (ESP32-C5, 8 MB flash).
++# THE TRICK > ESP SDR: ESP-SDR built for the POOM launcher (ESP32-C5, 8 MB flash).
 +# Layer after sdkconfig.defaults and sdkconfig.defaults.esp32c5:
 +#   idf.py -B build-poom -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-poom/sdkconfig \
 +#     "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32c5;sdkconfig.defaults.esp32c5-poom" build

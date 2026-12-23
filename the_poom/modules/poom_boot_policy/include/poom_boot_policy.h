@@ -180,10 +180,10 @@ esp_err_t poom_boot_policy_boot_game(void);
 esp_err_t poom_return_to_base(void);
 
 /**
- * @brief Tells whether this boot follows a session in THE BEAST > ESP SDR.
+ * @brief Tells whether this boot follows a session in THE TRICK > ESP SDR.
  *
  * @details Valid after `poom_boot_policy_apply_startup_policy()`. The UI uses it to reopen
- *          THE BEAST instead of the main screen.
+ *          THE TRICK instead of the main screen.
  */
 bool poom_boot_policy_returned_from_sdr(void);
 
@@ -195,9 +195,9 @@ bool poom_boot_policy_returned_from_sdr(void);
 bool poom_boot_policy_sdr_present(void);
 
 /**
- * @brief Configures the next boot to run ESP-SDR from `ota_1` (THE BEAST > ESP SDR).
+ * @brief Configures the next boot to run ESP-SDR from `ota_1` (THE TRICK > ESP SDR).
  *
- * @details Starts the LP-core exit watcher and marks the next POOM boot to reopen THE BEAST.
+ * @details Starts the LP-core exit watcher and marks the next POOM boot to reopen THE TRICK.
  *          The bootloader hook makes the ESP-SDR boot one-shot, so any reset returns to POOM.
  *          The caller restarts the chip.
  *

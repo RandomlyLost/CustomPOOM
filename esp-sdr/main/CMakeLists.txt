@@ -65,7 +65,7 @@ if(IDF_TARGET STREQUAL "esp32c61" OR IDF_TARGET STREQUAL "esp32s31")
     list(APPEND sources "common/burst_gain_table.c")
 endif()
 
-# THE BEAST > ESP SDR: build for the POOM launcher (see poom/poom_beast.h).
+# THE TRICK > ESP SDR: build for the POOM launcher (see poom/poom_beast.h).
 # Requirements cannot depend on Kconfig values (early expansion), so the I2C
 # driver is always listed; the sources only build in the POOM configuration.
 list(APPEND target_includes "poom")

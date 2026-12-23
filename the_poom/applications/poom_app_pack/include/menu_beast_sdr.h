@@ -3,7 +3,7 @@
 
 /**
  * @file menu_beast_sdr.h
- * @brief THE BEAST > ESP SDR: launches the ESP-SDR receiver image kept in `ota_1`.
+ * @brief THE TRICK > ESP SDR: launches the ESP-SDR receiver image kept in `ota_1`.
  */
 
 #ifndef MENU_BEAST_SDR_H
@@ -17,7 +17,7 @@ extern "C" {
  * @brief Shows the ESP SDR launcher screen.
  *
  * @details A confirms and reboots into ESP-SDR. If `ota_1` holds a game instead, A installs
- *          ESP-SDR again from `/sdcard/apps/ESP_SDR.bin`. B returns to THE BEAST.
+ *          ESP-SDR again from `/sdcard/apps/ESP_SDR.bin`. B returns to THE TRICK.
  */
 void menu_beast_sdr_show(void);
 

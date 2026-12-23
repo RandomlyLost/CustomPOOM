@@ -1,0 +1,3470 @@
+diff --git a/README.md b/README.md
+index 4e18bc8..315c7a4 100644
+--- a/README.md
++++ b/README.md
+@@ -59,7 +59,7 @@ The firmware is split into two main layers:
+ - `applications/poom_app_pack/`
+   Main on-device app pack used by the OLED UI.
+ 
+-The current launcher groups apps into five user-facing families:
++The current launcher groups apps into six user-facing families:
+ 
+ - `THE BEAST`
+   Wireless and RF tools such as passive detectors, packet capture, network diagnostics, and authorized lab tests.
+@@ -69,6 +69,8 @@ The current launcher groups apps into five user-facing families:
+   Game-slot management and controller-style experiences such as BLE keyboard and Wii-related flows.
+ - `THE MAKER`
+   Development tools such as sensor plotting, drone tools, Lua, I2C, and Edge AI.
++- `THE TRICK`
++  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and an alert for addresses heard before.
+ - `SETTINGS`
+   Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
+ 
+@@ -165,6 +167,17 @@ commented out in the menu source are intentionally not listed. The current
+ | `LUA` | Selects and runs Lua scripts, normally from the SD card. |
+ | `EDGE AI` | Runs the configured Edge Impulse model and displays its inference results. |
+ 
++#### THE TRICK
++
++See [docs/THE_TRICK.md](docs/THE_TRICK.md).
++
++| Application | What it does |
++| --- | --- |
++| `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
++| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
++| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices, and alerts on addresses heard before. |
++| `SEEN BEFORE` | Lists the addresses `RADAR` remembers on the SD card; mutes or clears them. |
++
+ #### SETTINGS
+ 
+ | Application | What it does |
+diff --git a/applications/poom_app_pack/README.md b/applications/poom_app_pack/README.md
+index ba438fb..8517789 100644
+--- a/applications/poom_app_pack/README.md
++++ b/applications/poom_app_pack/README.md
+@@ -80,6 +80,15 @@ The following tables follow the `s_apps_*` list order in
+ | `LUA` | Selects and runs `.lua` scripts from SD. The initial path is `/sdcard/main.lua`. | [menu_lua.c](src/menu_lua.c) |
+ | `EDGE AI` | Runs the Edge Impulse integration and shows embedded-model status and results. | [menu_edge_impulse.c](src/menu_edge_impulse.c) |
+ 
++### THE TRICK — SDR, map and radar
++
++| Application | What it does |
++| --- | --- |
++| `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
++| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
++| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
++| `SEEN BEFORE` | Shows the remembered addresses. See [menu_trick_seen.c](src/menu_trick_seen.c). |
++
+ ### SETTINGS — Configuration and files
+ 
+ | Menu option | Function | Screen |
+@@ -123,7 +132,7 @@ Each app:
+ 
+ ## Purpose
+ 
+-- Provide a curated set of apps grouped by domain (THE BEAST / THE ZEN / THE GAMER / THE MAKER / SETTINGS)
++- Provide a curated set of apps grouped by domain (THE BEAST / THE ZEN / THE GAMER / THE MAKER / THE TRICK / SETTINGS)
+ - Offer a consistent, small-screen UI pattern (list selection, status screens, simple editors)
+ - Encapsulate subsystem lifecycles so apps can be started and stopped safely
+ 
+@@ -233,7 +242,7 @@ applications/poom_app_pack/
+ 
+ ## Menu Structure
+ 
+-The launcher (`applications/poom_menu/`) exposes these apps in 5 main categories.
++The launcher (`applications/poom_menu/`) exposes these apps in 6 main categories.
+ The tables above preserve menu order and describe conditional entries.
+ 
+ ```mermaid
+@@ -242,6 +251,7 @@ graph TD
+     A --> C[THE ZEN]
+     A --> D[THE GAMER]
+     A --> E[THE MAKER]
++    A --> T[THE TRICK]
+     A --> F[SETTINGS]
+ 
+     B --> B1[DEAUTH]
+@@ -266,6 +276,11 @@ graph TD
+     B --> B18[OPENTHREAD CLI - conditional]
+     B --> B19[CLI ZIGBEE - conditional]
+ 
++    T --> T1[ESP SDR]
++    T --> T2[WIFI MAP]
++    T --> T3[RADAR]
++    T --> T4[SEEN BEFORE]
++
+     C --> C1[MIDI]
+     C --> C2[CONTROL]
+     C --> C3[NFC]
+@@ -630,6 +645,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
+   - **THE ZEN**: Creative and control applications
+   - **THE GAMER**: Gaming and controller applications
+   - **THE MAKER**: Development and prototyping tools
++  - **THE TRICK**: SDR, Wi-Fi map, radar and address memory
+   - **SETTINGS**: System configuration and utilities
+ 
+ ## Integration
+diff --git a/applications/poom_app_pack/include/menu_beast_sdr.h b/applications/poom_app_pack/include/menu_beast_sdr.h
+new file mode 100644
+index 0000000..3d1ddeb
+--- /dev/null
++++ b/applications/poom_app_pack/include/menu_beast_sdr.h
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file menu_beast_sdr.h
++ * @brief THE TRICK > ESP SDR: launches the ESP-SDR receiver image kept in `ota_1`.
++ */
++
++#ifndef MENU_BEAST_SDR_H
++#define MENU_BEAST_SDR_H
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/**
++ * @brief Shows the ESP SDR launcher screen.
++ *
++ * @details A confirms and reboots into ESP-SDR. If `ota_1` holds a game instead, A installs
++ *          ESP-SDR again from `/sdcard/apps/ESP_SDR.bin`. B returns to THE TRICK.
++ */
++void menu_beast_sdr_show(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* MENU_BEAST_SDR_H */
+diff --git a/applications/poom_app_pack/include/menu_trick.h b/applications/poom_app_pack/include/menu_trick.h
+new file mode 100644
+index 0000000..d64cb6f
+--- /dev/null
++++ b/applications/poom_app_pack/include/menu_trick.h
+@@ -0,0 +1,31 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file menu_trick.h
++ * @brief THE TRICK tools: WIFI MAP, RADAR and SEEN BEFORE.
++ *
++ * Each call opens its screen and returns; B publishes the menu-resume topic on the way out.
++ */
++
++#ifndef MENU_TRICK_H
++#define MENU_TRICK_H
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/** Walk around to draw your path, network strength along it and where each network seems to be. */
++void menu_trick_map_show(void);
++
++/** Distance and direction of nearby Wi-Fi and BLE devices, with the seen-before alert. */
++void menu_trick_radar_show(void);
++
++/** Lists remembered addresses; mute the alert for known ones or forget them all. */
++void menu_trick_seen_show(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* MENU_TRICK_H */
+diff --git a/applications/poom_app_pack/include/trick_core.h b/applications/poom_app_pack/include/trick_core.h
+new file mode 100644
+index 0000000..4293ae7
+--- /dev/null
++++ b/applications/poom_app_pack/include/trick_core.h
+@@ -0,0 +1,106 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file trick_core.h
++ * @brief Hardware-free maths and records shared by THE TRICK tools.
++ *
++ * Kept free of ESP-IDF headers so tests/host/test_trick_core.c can run it on a computer.
++ */
++
++#ifndef TRICK_CORE_H
++#define TRICK_CORE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef enum
++{
++    TRICK_KIND_WIFI = 0,
++    TRICK_KIND_BLE,
++} trick_kind_t;
++
++/* ---- Distance ---- */
++
++/** Rough indoor distance in metres from signal strength (log-distance model). */
++float trick_distance_m(trick_kind_t kind, uint8_t channel, float rssi_dbm);
++
++/* ---- Direction ---- */
++
++#define TRICK_BEARING_BINS   (16U)
++#define TRICK_BEARING_AGE_S  (45U)
++
++/**
++ * Signal strength per facing direction. The user's body shadows signals from behind, so turning
++ * around once with the POOM held in front makes the reading rise and fall once; the peak is the
++ * direction of the transmitter.
++ */
++typedef struct
++{
++    int16_t rssi_x16[TRICK_BEARING_BINS];
++    uint32_t stamp_s[TRICK_BEARING_BINS]; /**< 0 = empty. */
++} trick_bearing_t;
++
++/** Adds a reading taken while facing @p heading_deg. @p now_s must be >= 1. */
++void trick_bearing_add(trick_bearing_t *b, float heading_deg, float rssi_dbm, uint32_t now_s);
++
++/** Number of directions with a recent reading, 0..TRICK_BEARING_BINS. */
++uint8_t trick_bearing_coverage(const trick_bearing_t *b, uint32_t now_s);
++
++/**
++ * Estimates the transmitter's direction.
++ * @return false when the turn is incomplete or the peak does not stand out from the noise.
++ */
++bool trick_bearing_fit(const trick_bearing_t *b, uint32_t now_s, float *out_deg);
++
++/** Wraps an angle to [0, 360). */
++float trick_wrap360(float deg);
++
++/* ---- Address memory ---- */
++
++#define TRICK_SEEN_CAP       (4096U)
++#define TRICK_SEEN_IGNORED   (0x01U)
++
++typedef struct
++{
++    uint8_t addr[6];
++    uint8_t kind;
++    uint8_t flags;
++    uint16_t visits;       /**< Sessions in which the address was heard, including the last one. */
++    uint16_t last_session;
++    char name[16];
++} trick_seen_entry_t;
++
++typedef struct
++{
++    trick_seen_entry_t *entries;
++    uint16_t count;
++    uint16_t cap;
++    uint16_t session;
++    bool dirty;
++} trick_seen_table_t;
++
++/**
++ * Records that an address was heard in the current session.
++ * @param[out] earlier Number of earlier sessions that heard it.
++ * @return true when an alert is due: heard before, first time this session and not ignored.
++ */
++bool trick_seen_table_note(trick_seen_table_t *t, trick_kind_t kind, const uint8_t addr[6],
++                           const char *name, uint16_t *earlier);
++
++/** True for BLE random addresses that rotate, so remembering them is pointless. */
++bool trick_ble_addr_rotates(bool is_random, const uint8_t addr[6]);
++
++/** Copies text, keeping printable ASCII without quotes or commas (CSV and font safe). */
++void trick_clean_name(char *dst, size_t dst_len, const char *src, size_t src_len);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* TRICK_CORE_H */
+diff --git a/applications/poom_app_pack/include/trick_motion.h b/applications/poom_app_pack/include/trick_motion.h
+new file mode 100644
+index 0000000..3fd4aae
+--- /dev/null
++++ b/applications/poom_app_pack/include/trick_motion.h
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file trick_motion.h
++ * @brief Heading and step tracking from the POOM's motion sensor.
++ *
++ * There is no compass: heading is relative to the way the user faced at the start and drifts
++ * slowly. It is measured around gravity, so the POOM may be held at any tilt.
++ */
++
++#ifndef TRICK_MOTION_H
++#define TRICK_MOTION_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++typedef enum
++{
++    TRICK_MOTION_OFF = 0,
++    TRICK_MOTION_CALIBRATING, /**< Waiting for the POOM to be held still for about a second. */
++    TRICK_MOTION_READY,
++    TRICK_MOTION_ERROR,       /**< No sensor. */
++} trick_motion_state_t;
++
++/** Starts tracking. Heading and steps restart from zero. */
++bool trick_motion_start(void);
++void trick_motion_stop(void);
++trick_motion_state_t trick_motion_state(void);
++
++/** Clockwise degrees from the starting direction, [0, 360). */
++float trick_motion_heading(void);
++
++/** Steps walked since the start. */
++uint32_t trick_motion_steps(void);
++
++#endif /* TRICK_MOTION_H */
+diff --git a/applications/poom_app_pack/include/trick_seen.h b/applications/poom_app_pack/include/trick_seen.h
+new file mode 100644
+index 0000000..55feced
+--- /dev/null
++++ b/applications/poom_app_pack/include/trick_seen.h
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file trick_seen.h
++ * @brief Address memory kept on the SD card for THE TRICK's "seen before" alert.
++ */
++
++#ifndef TRICK_SEEN_H
++#define TRICK_SEEN_H
++
++#include "trick_core.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define TRICK_SD_DIR "/sdcard/trick"
++
++/**
++ * Loads the memory from the SD card. With @p new_visit, starts a new session unless the last one
++ * ended under 10 minutes ago in this same boot, so reopening a tool does not alert again.
++ * @return true when the memory is backed by the SD card. When false, nothing is remembered.
++ */
++bool trick_seen_open(bool new_visit);
++
++/** See trick_seen_table_note(). Returns false in @p done when the memory was busy; try again. */
++bool trick_seen_note(trick_kind_t kind, const uint8_t addr[6], const char *name,
++                     uint16_t *earlier, bool *done);
++
++/** Writes the memory if it changed. */
++void trick_seen_save(void);
++
++/** Saves and frees the memory. */
++void trick_seen_close(void);
++
++/** Direct access for the SEEN BEFORE screen, which is the only user while it is open. */
++trick_seen_table_t *trick_seen_table(void);
++
++/** Mounts the SD card and creates TRICK_SD_DIR. Pair with trick_sd_end(). */
++bool trick_sd_begin(void);
++void trick_sd_end(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* TRICK_SEEN_H */
+diff --git a/applications/poom_app_pack/include/trick_ui.h b/applications/poom_app_pack/include/trick_ui.h
+new file mode 100644
+index 0000000..e94124f
+--- /dev/null
++++ b/applications/poom_app_pack/include/trick_ui.h
+@@ -0,0 +1,51 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file trick_ui.h
++ * @brief Button queue and frame helpers shared by THE TRICK screens.
++ */
++
++#ifndef TRICK_UI_H
++#define TRICK_UI_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#include "button_driver.h"
++#include "freertos/FreeRTOS.h"
++
++/** Shared POOM frame content is drawn 3 px low and lifted by poom_ui_frame_finish(). */
++#define TRICK_UI_LIFT (3)
++
++#define TRICK_UI_NONE (0xFF)
++
++/** Runs @p task as the only open THE TRICK screen. Returns to the menu if it cannot start. */
++void trick_ui_launch(void (*task)(void *), const char *name);
++
++/** Waits for a click. Returns a button_layout_t, or TRICK_UI_NONE on timeout. */
++uint8_t trick_ui_button(uint32_t wait_ms);
++
++/** Last call of a screen task: returns to the menu and deletes the task. */
++void trick_ui_leave(void);
++
++/** Finishes and shows the frame. @p right and any control except @p b may be NULL. */
++void trick_ui_finish(const char *title, const char *right, const char *ud, const char *a,
++                     const char *r, const char *b);
++
++/** Shows a two-line message in the shared frame. */
++void trick_ui_message(const char *title, const char *line1, const char *line2);
++
++/** Compact text at real screen coordinates (y 8..53). */
++void trick_ui_text(int16_t x, int16_t y, const char *text);
++
++/** Same, cut so that it ends before the right edge. */
++void trick_ui_text_clip(int16_t x, int16_t y, const char *text);
++
++/** Arrow from (x, y) pointing @p deg clockwise from up, at real screen coordinates. */
++void trick_ui_arrow(int16_t x, int16_t y, float deg, float len);
++
++/** Eight-way description of an angle relative to the way the user faces. */
++const char *trick_ui_side(float relative_deg);
++
++#endif /* TRICK_UI_H */
+diff --git a/applications/poom_app_pack/include/trick_wifi.h b/applications/poom_app_pack/include/trick_wifi.h
+new file mode 100644
+index 0000000..fceb525
+--- /dev/null
++++ b/applications/poom_app_pack/include/trick_wifi.h
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file trick_wifi.h
++ * @brief Channel-by-channel access point scan shared by THE TRICK tools.
++ */
++
++#ifndef TRICK_WIFI_H
++#define TRICK_WIFI_H
++
++#include <stdbool.h>
++
++#include "esp_wifi.h"
++
++typedef void (*trick_wifi_ap_cb_t)(const wifi_ap_record_t *ap);
++
++bool trick_wifi_start(void);
++void trick_wifi_stop(void);
++
++/** Scans the next 2.4 or 5 GHz channel (about 0.1 s) and reports each access point on it. */
++void trick_wifi_scan_next(trick_wifi_ap_cb_t cb);
++
++#endif /* TRICK_WIFI_H */
+diff --git a/applications/poom_app_pack/src/menu_beast_sdr.c b/applications/poom_app_pack/src/menu_beast_sdr.c
+new file mode 100644
+index 0000000..dae0f90
+--- /dev/null
++++ b/applications/poom_app_pack/src/menu_beast_sdr.c
+@@ -0,0 +1,332 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/**
++ * @file menu_beast_sdr.c
++ * @brief THE TRICK > ESP SDR launcher.
++ *
++ * ESP-SDR (https://github.com/ESPARGOS/esp-sdr, GPL-3.0-or-later) is a separate firmware image.
++ * It needs link-time hooks into the Wi-Fi PHY library and its own memory layout, so it cannot
++ * share the POOM image. It lives in `ota_1`, the same slot that GAME SLOT uses, and boots
++ * through the same one-shot policy: any reset or power cycle returns to POOM, and
++ * LEFT + A + B held for 2 s (or B held in ESP-SDR) exits on purpose.
++ */
++
++#include "menu_beast_sdr.h"
++
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/stat.h>
++
++#include "Arduboy2.h"
++#include "esp_err.h"
++#include "esp_system.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++#include "poom_boot_policy.h"
++#include "poom_sbus.h"
++
++#define POOM_MENU_RESUME_TOPIC "poom/menu/resume"
++
++#define MENU_BEAST_SDR_REFRESH_MS (120U)
++#define MENU_BEAST_SDR_STACK      (4096U)
++#define MENU_BEAST_SDR_PRIO       (4U)
++
++#define HEADER_H (11)
++
++#ifndef BTN_A
++#define BTN_A (0U)
++#endif
++
++#ifndef BTN_B
++#define BTN_B (1U)
++#endif
++
++#ifndef BUTTON_SINGLE_CLICK
++#define BUTTON_SINGLE_CLICK (4U)
++#endif
++
++/** File names looked up in `/sdcard/apps` when `ota_1` holds a game instead of ESP-SDR. */
++static const char* const s_sdr_files[] = {
++    "/sdcard/apps/ESP_SDR.bin",
++    "/sdcard/apps/esp_sdr.bin",
++    "/sdcard/apps/esp-sdr.bin",
++    "/sdcard/apps/ESP-SDR.bin",
++};
++
++typedef struct
++{
++    uint8_t button;
++    uint8_t event;
++    uint32_t ts_ms;
++} menu_beast_sdr_button_msg_t;
++
++typedef enum
++{
++    /** ESP-SDR is in ota_1: A reboots into it. */
++    MENU_BEAST_SDR_STATE_READY = 0,
++    /** ota_1 holds something else: A installs ESP-SDR from the SD card. */
++    MENU_BEAST_SDR_STATE_MISSING,
++    /** Writing ESP-SDR into ota_1. */
++    MENU_BEAST_SDR_STATE_BUSY,
++    /** Error screen. */
++    MENU_BEAST_SDR_STATE_ERROR,
++} menu_beast_sdr_state_t;
++
++static volatile bool s_active = false;
++static volatile bool s_exit_requested = false;
++static volatile bool s_primary_requested = false;
++static bool s_buttons_subscribed = false;
++static TaskHandle_t s_task = NULL;
++static char s_sbus_user[] = "menu_beast_sdr";
++static menu_beast_sdr_state_t s_state = MENU_BEAST_SDR_STATE_READY;
++static const char* s_error_line = "";
++
++static void menu_beast_sdr_button_cb_(const poom_sbus_msg_t* msg, void* user_ctx);
++
++static void menu_beast_sdr_publish_resume_(void)
++{
++    const uint8_t token = 1U;
++    (void)poom_sbus_publish(POOM_MENU_RESUME_TOPIC, &token, sizeof(token), 0U);
++}
++
++static void menu_beast_sdr_exit_(void)
++{
++    s_active = false;
++    s_exit_requested = false;
++    s_primary_requested = false;
++
++    if(s_buttons_subscribed)
++    {
++        (void)poom_sbus_unsubscribe_cb("input/button", menu_beast_sdr_button_cb_, s_sbus_user);
++        s_buttons_subscribed = false;
++    }
++
++    s_task = NULL;
++    menu_beast_sdr_publish_resume_();
++}
++
++static void menu_beast_sdr_print_at_(int16_t x, int16_t y, const char* text)
++{
++    poom_arduboy_set_cursor(x, y);
++    (void)poom_arduboy_print(text);
++}
++
++static void menu_beast_sdr_draw_frame_(const char* title)
++{
++    const size_t width = strlen(title) * 6U;
++    const int16_t x = (width < (size_t)ARDUBOY_WIDTH) ? (int16_t)((ARDUBOY_WIDTH - (int16_t)width) / 2) : 0;
++
++    poom_arduboy_clear();
++    poom_arduboy_set_text_size(1);
++    menu_beast_sdr_print_at_(x, 2, title);
++    poom_arduboy_fill_rect(0, 0, ARDUBOY_WIDTH, HEADER_H, INVERT);
++}
++
++static void menu_beast_sdr_draw_(void)
++{
++    switch(s_state)
++    {
++        case MENU_BEAST_SDR_STATE_MISSING:
++            menu_beast_sdr_draw_frame_("ESP SDR");
++            menu_beast_sdr_print_at_(0, 14, "SDR NOT IN SLOT");
++            menu_beast_sdr_print_at_(0, 24, "(A GAME REPLACED IT)");
++            menu_beast_sdr_print_at_(0, 34, "A: INSTALL FROM SD");
++            menu_beast_sdr_print_at_(0, 44, "/apps/ESP_SDR.bin");
++            menu_beast_sdr_print_at_(0, 56, "A:INSTALL");
++            menu_beast_sdr_print_at_(72, 56, "B:BACK");
++            break;
++        case MENU_BEAST_SDR_STATE_BUSY:
++            menu_beast_sdr_draw_frame_("ESP SDR");
++            menu_beast_sdr_print_at_(10, 24, "INSTALLING SDR...");
++            menu_beast_sdr_print_at_(10, 36, "PLEASE WAIT");
++            break;
++        case MENU_BEAST_SDR_STATE_ERROR:
++            menu_beast_sdr_draw_frame_("ESP SDR");
++            menu_beast_sdr_print_at_(0, 16, "COULD NOT START:");
++            menu_beast_sdr_print_at_(0, 28, s_error_line);
++            menu_beast_sdr_print_at_(72, 56, "B:BACK");
++            break;
++        case MENU_BEAST_SDR_STATE_READY:
++        default:
++            menu_beast_sdr_draw_frame_("ESP SDR");
++            menu_beast_sdr_print_at_(0, 14, "REBOOTS INTO SDR");
++            menu_beast_sdr_print_at_(0, 24, "USE USB + WEB VIEWER");
++            menu_beast_sdr_print_at_(0, 34, "EXIT: HOLD B, OR");
++            menu_beast_sdr_print_at_(0, 44, "LEFT+A+B FOR 2S");
++            menu_beast_sdr_print_at_(0, 56, "A:START");
++            menu_beast_sdr_print_at_(72, 56, "B:BACK");
++            break;
++    }
++
++    poom_arduboy_display();
++}
++
++static const char* menu_beast_sdr_find_file_(void)
++{
++    struct stat st;
++
++    for(size_t i = 0U; i < (sizeof(s_sdr_files) / sizeof(s_sdr_files[0])); i++)
++    {
++        if((stat(s_sdr_files[i], &st) == 0) && S_ISREG(st.st_mode) && (st.st_size > 0))
++        {
++            return s_sdr_files[i];
++        }
++    }
++
++    return NULL;
++}
++
++static void menu_beast_sdr_boot_(void)
++{
++    const esp_err_t err = poom_boot_policy_boot_sdr();
++
++    if(err != ESP_OK)
++    {
++        s_error_line = (err == ESP_ERR_NOT_FOUND) ? "SDR IMAGE MISSING" : "BOOT SELECT FAILED";
++        s_state = MENU_BEAST_SDR_STATE_ERROR;
++        return;
++    }
++
++    menu_beast_sdr_draw_frame_("ESP SDR");
++    menu_beast_sdr_print_at_(10, 28, "STARTING SDR...");
++    poom_arduboy_display();
++    vTaskDelay(pdMS_TO_TICKS(300U));
++    esp_restart();
++}
++
++static void menu_beast_sdr_install_(void)
++{
++    const char* path;
++    esp_err_t err;
++
++    s_state = MENU_BEAST_SDR_STATE_BUSY;
++    menu_beast_sdr_draw_();
++    vTaskDelay(pdMS_TO_TICKS(20U));
++
++    err = poom_boot_policy_prepare_apps_dir();
++    if(err != ESP_OK)
++    {
++        s_error_line = "NO SD CARD";
++        s_state = MENU_BEAST_SDR_STATE_ERROR;
++        return;
++    }
++
++    path = menu_beast_sdr_find_file_();
++    if(path == NULL)
++    {
++        s_error_line = "NO /apps/ESP_SDR.bin";
++        s_state = MENU_BEAST_SDR_STATE_ERROR;
++        return;
++    }
++
++    err = poom_boot_policy_install(path);
++    if((err != ESP_OK) || !poom_boot_policy_sdr_present())
++    {
++        s_error_line = (err == ESP_OK) ? "FILE IS NOT ESP SDR" : "INSTALL FAILED";
++        s_state = MENU_BEAST_SDR_STATE_ERROR;
++        return;
++    }
++
++    menu_beast_sdr_boot_();
++}
++
++static void menu_beast_sdr_button_cb_(const poom_sbus_msg_t* msg, void* user_ctx)
++{
++    menu_beast_sdr_button_msg_t ev;
++
++    (void)user_ctx;
++
++    if((msg == NULL) || (msg->len < sizeof(ev)))
++    {
++        return;
++    }
++
++    (void)memcpy(&ev, msg->data, sizeof(ev));
++    if(ev.event != BUTTON_SINGLE_CLICK)
++    {
++        return;
++    }
++
++    if(s_state == MENU_BEAST_SDR_STATE_BUSY)
++    {
++        return;
++    }
++
++    if(ev.button == BTN_B)
++    {
++        s_exit_requested = true;
++    }
++    else if((ev.button == BTN_A) && (s_state != MENU_BEAST_SDR_STATE_ERROR))
++    {
++        s_primary_requested = true;
++    }
++}
++
++static void menu_beast_sdr_task_(void* arg)
++{
++    (void)arg;
++
++    while(s_active)
++    {
++        if(s_exit_requested)
++        {
++            break;
++        }
++
++        if(s_primary_requested)
++        {
++            s_primary_requested = false;
++            if(s_state == MENU_BEAST_SDR_STATE_READY)
++            {
++                menu_beast_sdr_boot_();
++            }
++            else if(s_state == MENU_BEAST_SDR_STATE_MISSING)
++            {
++                menu_beast_sdr_install_();
++            }
++        }
++
++        menu_beast_sdr_draw_();
++        vTaskDelay(pdMS_TO_TICKS(MENU_BEAST_SDR_REFRESH_MS));
++    }
++
++    menu_beast_sdr_exit_();
++    vTaskDelete(NULL);
++}
++
++void menu_beast_sdr_show(void)
++{
++    if(s_task != NULL)
++    {
++        return;
++    }
++
++    s_active = true;
++    s_exit_requested = false;
++    s_primary_requested = false;
++    s_state = poom_boot_policy_sdr_present() ? MENU_BEAST_SDR_STATE_READY : MENU_BEAST_SDR_STATE_MISSING;
++
++    if(!s_buttons_subscribed)
++    {
++        if(poom_sbus_subscribe_cb("input/button", menu_beast_sdr_button_cb_, s_sbus_user))
++        {
++            s_buttons_subscribed = true;
++        }
++        else
++        {
++            s_active = false;
++            menu_beast_sdr_publish_resume_();
++            return;
++        }
++    }
++
++    if(xTaskCreate(menu_beast_sdr_task_, "menu_beast_sdr", MENU_BEAST_SDR_STACK, NULL, MENU_BEAST_SDR_PRIO, &s_task) !=
++       pdPASS)
++    {
++        s_task = NULL;
++        menu_beast_sdr_exit_();
++    }
++}
+diff --git a/applications/poom_app_pack/src/menu_trick_map.c b/applications/poom_app_pack/src/menu_trick_map.c
+new file mode 100644
+index 0000000..f1d27da
+--- /dev/null
++++ b/applications/poom_app_pack/src/menu_trick_map.c
+@@ -0,0 +1,389 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/*
++ * THE TRICK > WIFI MAP
++ *
++ * The POOM has no GPS, so the map is drawn by dead reckoning: the motion sensor counts steps and
++ * tracks turns. Every access point heard is recorded at the current spot, and its position is
++ * estimated as the centre of the spots weighted by signal power. Positions are approximate and
++ * drift on long walks. "Up" on the map is the way the user faced at the start.
++ *
++ * Maps are saved as CSV in /sdcard/trick.
++ */
++
++#include "menu_trick.h"
++
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++
++#include "Arduboy2.h"
++#include "esp_heap_caps.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/semphr.h"
++#include "freertos/task.h"
++#include "trick_core.h"
++#include "trick_motion.h"
++#include "trick_seen.h"
++#include "trick_ui.h"
++#include "trick_wifi.h"
++
++#define MAP_MAX_POINTS   (1000U)
++#define MAP_MAX_AP       (96U)
++#define MAP_STEP_M       (0.7f)
++#define MAP_WORK_STACK   (4608U)
++#define MAP_WORK_PRIO    (4U)
++#define MAP_TICK_MS      (150U)
++#define MAP_AUTOSAVE_MIN (5U)
++/* An access point's place needs a few spots, some distance and a real change in signal. */
++#define MAP_EST_POINTS   (4U)
++#define MAP_EST_SPREAD_M (5.0f)
++#define MAP_EST_RANGE_DB (6)
++
++#define VIEW_X0 (3)
++#define VIEW_Y0 (10)
++#define VIEW_W  (74)
++#define VIEW_H  (42)
++#define PANEL_X (82)
++
++typedef struct
++{
++    uint8_t bssid[6];
++    uint8_t channel;
++    int8_t best;
++    char name[33];
++} map_ap_t;
++
++typedef struct
++{
++    SemaphoreHandle_t lock;
++    float x[MAP_MAX_POINTS], y[MAP_MAX_POINTS]; /* metres */
++    int8_t sig[MAP_MAX_POINTS][MAP_MAX_AP];     /* dBm, 0 = not heard */
++    uint16_t points;
++    map_ap_t ap[MAP_MAX_AP];
++    uint8_t aps;
++    int sel;
++    bool user_picked;
++    bool full;
++    bool unsaved;
++    uint32_t steps;
++    volatile bool stop;
++    volatile bool worker_done;
++    volatile bool radio_error;
++} map_t;
++
++static map_t *s_m;
++
++static void on_ap_(const wifi_ap_record_t *rec)
++{
++    map_t *m = s_m;
++    uint8_t i;
++    if((m == NULL) || (rec->rssi >= 0)) return;
++    (void)xSemaphoreTake(m->lock, portMAX_DELAY);
++    for(i = 0U; (i < m->aps) && (memcmp(m->ap[i].bssid, rec->bssid, 6U) != 0); ++i) {}
++    if((i == m->aps) && (m->aps < MAP_MAX_AP))
++    {
++        map_ap_t *a = &m->ap[m->aps++];
++        (void)memcpy(a->bssid, rec->bssid, 6U);
++        a->best = -128;
++        trick_clean_name(a->name, sizeof(a->name), (const char *)rec->ssid, sizeof(rec->ssid));
++    }
++    if(i < m->aps)
++    {
++        int8_t *s = &m->sig[m->points - 1U][i];
++        if((*s == 0) || (rec->rssi > *s)) *s = rec->rssi;
++        if(rec->rssi > m->ap[i].best) m->ap[i].best = rec->rssi;
++        m->ap[i].channel = rec->primary;
++        m->unsaved = true;
++    }
++    (void)xSemaphoreGive(m->lock);
++}
++
++static void map_worker_(void *arg)
++{
++    map_t *m = arg;
++    m->radio_error = !trick_wifi_start();
++    while(!m->stop)
++    {
++        if(m->radio_error) vTaskDelay(pdMS_TO_TICKS(100U));
++        else trick_wifi_scan_next(on_ap_);
++    }
++    trick_wifi_stop();
++    m->worker_done = true;
++    vTaskDelete(NULL);
++}
++
++static void walk_(map_t *m)
++{
++    const uint32_t steps = trick_motion_steps();
++    const uint32_t walked = steps - m->steps;
++    if(walked == 0U) return;
++    m->steps = steps;
++    if(m->points >= MAP_MAX_POINTS)
++    {
++        m->full = true;
++        return;
++    }
++    const float a = trick_motion_heading() * 3.14159265f / 180.0f;
++    const float len = MAP_STEP_M * (float)walked;
++    m->x[m->points] = m->x[m->points - 1U] + (len * sinf(a));
++    m->y[m->points] = m->y[m->points - 1U] + (len * cosf(a));
++    ++m->points;
++    m->unsaved = true;
++}
++
++static bool locate_(const map_t *m, int ap, float *x, float *y)
++{
++    float w = 0.0f, wx = 0.0f, wy = 0.0f;
++    float x0 = 0.0f, x1 = 0.0f, y0 = 0.0f, y1 = 0.0f;
++    int lo = 0, hi = -128;
++    uint16_t n = 0U;
++    for(uint16_t i = 0U; i < m->points; ++i)
++    {
++        const int s = m->sig[i][ap];
++        if(s == 0) continue;
++        if((n == 0U) || (m->x[i] < x0)) x0 = m->x[i];
++        if((n == 0U) || (m->x[i] > x1)) x1 = m->x[i];
++        if((n == 0U) || (m->y[i] < y0)) y0 = m->y[i];
++        if((n == 0U) || (m->y[i] > y1)) y1 = m->y[i];
++        if(s < lo) lo = s;
++        if(s > hi) hi = s;
++        ++n;
++        const float p = powf(10.0f, (float)(s + 60) / 10.0f);
++        w += p;
++        wx += p * m->x[i];
++        wy += p * m->y[i];
++    }
++    if((n < MAP_EST_POINTS) || ((hi - lo) < MAP_EST_RANGE_DB) ||
++       (((x1 - x0) + (y1 - y0)) < MAP_EST_SPREAD_M)) return false;
++    *x = wx / w;
++    *y = wy / w;
++    return true;
++}
++
++/* dir +1 = next weaker, -1 = next stronger, 0 = strongest (by best signal so far). */
++static int pick_(const map_t *m, int dir)
++{
++    int best = -1;
++    for(int i = 0; i < m->aps; ++i)
++    {
++        if((dir != 0) && (m->sel >= 0))
++        {
++            const int cur = m->ap[m->sel].best;
++            if(i == m->sel) continue;
++            const bool weaker = (m->ap[i].best < cur) || ((m->ap[i].best == cur) && (i > m->sel));
++            if(weaker != (dir > 0)) continue;
++        }
++        if(best < 0) best = i;
++        else if((dir >= 0) ? (m->ap[i].best > m->ap[best].best) : (m->ap[i].best <= m->ap[best].best)) best = i;
++    }
++    return (best < 0) ? m->sel : best;
++}
++
++static void draw_(const map_t *m)
++{
++    float ax = 0.0f, ay = 0.0f;
++    const bool located = (m->sel >= 0) && locate_(m, m->sel, &ax, &ay);
++    float x0 = 0.0f, x1 = 0.0f, y0 = 0.0f, y1 = 0.0f;
++    char line[24];
++
++    /* The estimate always lies within the path, so the path alone sets the view. */
++    for(uint16_t i = 0U; i < m->points; ++i)
++    {
++        x0 = fminf(x0, m->x[i]); x1 = fmaxf(x1, m->x[i]);
++        y0 = fminf(y0, m->y[i]); y1 = fmaxf(y1, m->y[i]);
++    }
++    const float scale = fminf((float)VIEW_W / fmaxf(x1 - x0, 12.0f), (float)VIEW_H / fmaxf(y1 - y0, 7.0f));
++    const float ox = (float)VIEW_X0 + (((float)VIEW_W - ((x0 + x1) * scale)) / 2.0f);
++    const float oy = (float)(VIEW_Y0 + TRICK_UI_LIFT) + (((float)VIEW_H + ((y0 + y1) * scale)) / 2.0f);
++
++    poom_arduboy_clear();
++    for(uint16_t i = 0U; i < m->points; ++i)
++    {
++        const int s = (m->sel >= 0) ? m->sig[i][m->sel] : 0;
++        const int16_t size = ((s == 0) || (s < -80)) ? 1 : (s < -65) ? 2 : 3;
++        poom_arduboy_fill_rect((int16_t)lroundf(ox + (m->x[i] * scale)) - (size / 2),
++                               (int16_t)lroundf(oy - (m->y[i] * scale)) - (size / 2), size, size, WHITE);
++    }
++    if(located)
++    {
++        const int16_t px = (int16_t)lroundf(ox + (ax * scale)), py = (int16_t)lroundf(oy - (ay * scale));
++        poom_arduboy_fill_rect(px - 2, py - 2, 5, 5, BLACK);
++        poom_arduboy_draw_circle(px, py, 3, WHITE);
++        poom_arduboy_draw_pixel(px, py, WHITE);
++    }
++    const float ux = m->x[m->points - 1U], uy = m->y[m->points - 1U];
++    trick_ui_arrow((int16_t)lroundf(ox + (ux * scale)), (int16_t)(lroundf(oy - (uy * scale)) - TRICK_UI_LIFT),
++                   trick_motion_heading(), 4.0f);
++    poom_arduboy_draw_fast_vline(PANEL_X - 3, 7 + TRICK_UI_LIFT, 47, WHITE);
++
++    if(m->radio_error) trick_ui_text(PANEL_X, 10, "RADIO ERR");
++    else if(m->sel < 0) trick_ui_text(PANEL_X, 10, "SCANNING");
++    else
++    {
++        const map_ap_t *a = &m->ap[m->sel];
++        if(a->name[0] != '\0') trick_ui_text_clip(PANEL_X, 10, a->name);
++        else trick_ui_text(PANEL_X, 10, "HIDDEN");
++        (void)snprintf(line, sizeof(line), "BEST %d", (int)a->best);
++        trick_ui_text(PANEL_X, 17, line);
++        if(located)
++        {
++            const float dx = ax - ux, dy = ay - uy;
++            (void)snprintf(line, sizeof(line), "%d M", (int)lroundf(sqrtf((dx * dx) + (dy * dy))));
++            trick_ui_text(PANEL_X, 24, line);
++            trick_ui_arrow(119, 26, (atan2f(dx, dy) * 180.0f / 3.14159265f) - trick_motion_heading(), 4.0f);
++        }
++        else trick_ui_text(PANEL_X, 24, "WALK MORE");
++    }
++    (void)snprintf(line, sizeof(line), "%u APS", (unsigned)m->aps);
++    trick_ui_text(PANEL_X, 34, line);
++    (void)snprintf(line, sizeof(line), "%lu STEPS", (unsigned long)m->steps);
++    trick_ui_text(PANEL_X, 41, line);
++    (void)snprintf(line, sizeof(line), "%d M WIDE", (int)lroundf((float)VIEW_W / scale));
++    trick_ui_text(PANEL_X, 48, line);
++}
++
++/* Returns false on failure; name receives the file name. The table must be locked or idle. */
++static bool save_(map_t *m, char *name, size_t name_len)
++{
++    char path[40];
++    struct stat st;
++    bool ok = false;
++    unsigned n = 1U;
++
++    if(!trick_sd_begin()) return false;
++    for(; n < 1000U; ++n)
++    {
++        (void)snprintf(path, sizeof(path), TRICK_SD_DIR "/map_%03u.csv", n);
++        if(stat(path, &st) != 0) break;
++    }
++    FILE *f = (n < 1000U) ? fopen(path, "w") : NULL;
++    if(f != NULL)
++    {
++        ok = fprintf(f, "# Approximate metres from the start; +y is the way you faced at the start\n"
++                        "type,bssid,name,channel,rssi_dbm,x_m,y_m\n") > 0;
++        for(uint16_t i = 0U; i < m->points; ++i)
++        {
++            ok = (fprintf(f, "path,,,,,%.1f,%.1f\n", (double)m->x[i], (double)m->y[i]) > 0) && ok;
++        }
++        for(uint8_t k = 0U; k < m->aps; ++k)
++        {
++            const map_ap_t *a = &m->ap[k];
++            char id[20];
++            float x, y;
++            (void)snprintf(id, sizeof(id), "%02X:%02X:%02X:%02X:%02X:%02X", a->bssid[0], a->bssid[1], a->bssid[2],
++                           a->bssid[3], a->bssid[4], a->bssid[5]);
++            if(locate_(m, k, &x, &y))
++            {
++                ok = (fprintf(f, "ap,%s,%s,%u,%d,%.1f,%.1f\n", id, a->name, (unsigned)a->channel, (int)a->best,
++                              (double)x, (double)y) > 0) && ok;
++            }
++            else
++            {
++                ok = (fprintf(f, "ap,%s,%s,%u,%d,,\n", id, a->name, (unsigned)a->channel, (int)a->best) > 0) && ok;
++            }
++            for(uint16_t i = 0U; i < m->points; ++i)
++            {
++                if(m->sig[i][k] == 0) continue;
++                ok = (fprintf(f, "sample,%s,,%u,%d,%.1f,%.1f\n", id, (unsigned)a->channel, (int)m->sig[i][k],
++                              (double)m->x[i], (double)m->y[i]) > 0) && ok;
++            }
++        }
++        ok = (fclose(f) == 0) && ok;
++        (void)snprintf(name, name_len, "MAP_%03u.CSV", n);
++    }
++    trick_sd_end();
++    if(ok) m->unsaved = false;
++    return ok;
++}
++
++static void map_task_(void *arg)
++{
++    map_t *m;
++    char file[16] = "";
++    bool running = true;
++    (void)arg;
++
++    m = heap_caps_calloc(1U, sizeof(*m), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++    if(m != NULL) m->lock = xSemaphoreCreateMutex();
++    if((m == NULL) || (m->lock == NULL) || !trick_motion_start())
++    {
++        trick_ui_message("WIFI MAP", (m == NULL) || (m->lock == NULL) ? "NOT ENOUGH MEMORY" : "NO MOTION SENSOR", "");
++        if((m != NULL) && (m->lock != NULL)) vSemaphoreDelete(m->lock);
++        free(m);
++        while(trick_ui_button(1000U) != BUTTON_B) {}
++        trick_ui_leave();
++        return;
++    }
++    m->sel = -1;
++    m->points = 1U;
++
++    trick_ui_message("WIFI MAP", "HOLD STILL A MOMENT", "POINT IT WHERE YOU WALK");
++    while(trick_motion_state() == TRICK_MOTION_CALIBRATING)
++    {
++        if(trick_ui_button(100U) == BUTTON_B)
++        {
++            trick_motion_stop();
++            vSemaphoreDelete(m->lock);
++            free(m);
++            trick_ui_leave();
++            return;
++        }
++    }
++
++    s_m = m;
++    if(xTaskCreate(map_worker_, "trick_map", MAP_WORK_STACK, m, MAP_WORK_PRIO, NULL) != pdPASS)
++    {
++        m->worker_done = true;
++        m->radio_error = true;
++    }
++
++    while(running)
++    {
++        const uint8_t button = trick_ui_button(MAP_TICK_MS);
++        (void)xSemaphoreTake(m->lock, portMAX_DELAY);
++        walk_(m);
++        if((button == BUTTON_UP) || (button == BUTTON_DOWN))
++        {
++            m->sel = pick_(m, (button == BUTTON_DOWN) ? 1 : -1);
++            m->user_picked = true;
++        }
++        else if(button == BUTTON_B) running = false;
++        else if(button == BUTTON_A)
++        {
++            const bool ok = save_(m, file, sizeof(file));
++            (void)xSemaphoreGive(m->lock);
++            trick_ui_message("WIFI MAP", ok ? "SAVED TO /TRICK" : "COULD NOT SAVE", ok ? file : "CHECK THE SD CARD");
++            (void)trick_ui_button(1500U);
++            continue;
++        }
++        if(!m->user_picked) m->sel = pick_(m, 0);
++        draw_(m);
++        const bool full = m->full;
++        (void)xSemaphoreGive(m->lock);
++        trick_ui_finish("WIFI MAP", full ? "FULL" : NULL, "PICK", "SAVE", NULL, "BACK");
++    }
++
++    trick_ui_message("WIFI MAP", "CLOSING...", "");
++    m->stop = true;
++    while(!m->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
++    s_m = NULL;
++    trick_motion_stop();
++    if(m->unsaved && (m->points >= MAP_AUTOSAVE_MIN))
++    {
++        const bool ok = save_(m, file, sizeof(file));
++        trick_ui_message("WIFI MAP", ok ? "SAVED TO /TRICK" : "MAP NOT SAVED", ok ? file : "CHECK THE SD CARD");
++        (void)trick_ui_button(1500U);
++    }
++    vSemaphoreDelete(m->lock);
++    free(m);
++    trick_ui_leave();
++}
++
++void menu_trick_map_show(void)
++{
++    trick_ui_launch(map_task_, "trick_map_ui");
++}
+diff --git a/applications/poom_app_pack/src/menu_trick_radar.c b/applications/poom_app_pack/src/menu_trick_radar.c
+new file mode 100644
+index 0000000..eeb9a04
+--- /dev/null
++++ b/applications/poom_app_pack/src/menu_trick_radar.c
+@@ -0,0 +1,539 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/*
++ * THE TRICK > RADAR
++ *
++ * Lists nearby Wi-Fi access points or BLE devices and estimates how far away and in which
++ * direction they are. One antenna cannot measure direction, so the user turns around once with
++ * the POOM held in front: their body blocks signals from behind, and trick_bearing_fit() finds
++ * the direction in which the signal peaks. Devices without a direction yet are drawn as a dotted
++ * ring at their estimated distance.
++ *
++ * Addresses heard on an earlier visit raise the SEEN BEFORE alert.
++ */
++
++#include "menu_trick.h"
++
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "Arduboy2.h"
++#include "bsp_pong.h"
++#include "buzzer.h"
++#include "esp_gap_ble_api.h"
++#include "esp_heap_caps.h"
++#include "esp_timer.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/semphr.h"
++#include "freertos/task.h"
++#include "poom_ble_scan.h"
++#include "poom_wifi_ctrl.h"
++#include "trick_core.h"
++#include "trick_motion.h"
++#include "trick_seen.h"
++#include "trick_ui.h"
++#include "trick_wifi.h"
++
++#define RADAR_MAX_DEV      (64U)
++#define RADAR_WORK_STACK   (4608U)
++#define RADAR_WORK_PRIO    (4U)
++#define RADAR_TICK_MS      (100U)
++#define RADAR_STALE_MS     (15000U)
++#define RADAR_SAVE_MS      (60000U)
++#define RADAR_ALERT_MS     (2500U)
++
++#define RADAR_CX           (27)
++#define RADAR_CY           (31)
++#define RADAR_R            (22)
++#define RADAR_RANGE_M      (50.0f)
++#define PANEL_X            (54)
++
++typedef struct
++{
++    uint8_t addr[6];
++    uint8_t kind;
++    uint8_t channel;
++    bool rotates;       /* BLE privacy address: not worth remembering */
++    bool noted;         /* the address memory has been asked */
++    uint16_t earlier;   /* earlier visits that heard it */
++    float rssi;
++    uint32_t last_ms;
++    char name[17];
++    trick_bearing_t bearing;
++} radar_dev_t;
++
++typedef struct
++{
++    SemaphoreHandle_t lock;
++    radar_dev_t dev[RADAR_MAX_DEV];
++    uint8_t count;
++    volatile trick_kind_t kind;
++    volatile bool locked;
++    volatile bool stop;
++    volatile bool worker_done;
++    volatile bool radio_error;
++    int sel;            /* index into dev, -1 = none */
++    bool user_picked;   /* stop following the strongest device */
++    uint8_t lock_addr[6];
++    uint8_t lock_channel;
++    /* alert (guarded by lock) */
++    char alert_name[17];
++    uint16_t alert_earlier;
++    uint16_t alert_more;
++    uint32_t alert_ms;  /* 0 = none */
++    bool alert_beep;
++} radar_t;
++
++static radar_t *s_r;
++
++static uint32_t now_ms_(void)
++{
++    return (uint32_t)(esp_timer_get_time() / 1000LL) | 1U;
++}
++
++/* ---- Device table (radio callbacks) ---- */
++
++static bool fresh_(const radar_dev_t *d, uint32_t now)
++{
++    return (now - d->last_ms) < RADAR_STALE_MS;
++}
++
++static radar_dev_t *slot_for_(radar_t *r, trick_kind_t kind, const uint8_t addr[6], uint32_t now)
++{
++    int victim = -1;
++    for(uint8_t i = 0U; i < r->count; ++i)
++    {
++        radar_dev_t *d = &r->dev[i];
++        if((d->kind == (uint8_t)kind) && (memcmp(d->addr, addr, 6U) == 0)) return d;
++        if((i != r->sel) && !fresh_(d, now) && ((victim < 0) || (d->last_ms < r->dev[victim].last_ms))) victim = i;
++    }
++    if(r->count < RADAR_MAX_DEV) victim = r->count++;
++    if(victim < 0) return NULL;
++    (void)memset(&r->dev[victim], 0, sizeof(r->dev[victim]));
++    (void)memcpy(r->dev[victim].addr, addr, 6U);
++    r->dev[victim].kind = (uint8_t)kind;
++    return &r->dev[victim];
++}
++
++static void heard_(trick_kind_t kind, const uint8_t addr[6], uint8_t channel, int rssi,
++                   const char *name, size_t name_len, bool rotates, float smooth)
++{
++    radar_t *r = s_r;
++    /* Never hold up the radio stack: another reading follows soon. */
++    if((r == NULL) || r->stop || (xSemaphoreTake(r->lock, pdMS_TO_TICKS(5U)) != pdTRUE)) return;
++
++    const uint32_t now = now_ms_();
++    radar_dev_t *d = slot_for_(r, kind, addr, now);
++    if(d != NULL)
++    {
++        const bool first = d->last_ms == 0U;
++        d->rssi = (first || !fresh_(d, now)) ? (float)rssi : (d->rssi + (smooth * ((float)rssi - d->rssi)));
++        d->last_ms = now;
++        d->channel = channel;
++        d->rotates = rotates;
++        if((d->name[0] == '\0') && (name_len > 0U)) trick_clean_name(d->name, sizeof(d->name), name, name_len);
++        if(trick_motion_state() == TRICK_MOTION_READY)
++        {
++            trick_bearing_add(&d->bearing, trick_motion_heading(), (float)rssi, (now / 1000U) + 1U);
++        }
++        if(!d->noted && !rotates)
++        {
++            const bool alert = trick_seen_note(kind, addr, d->name, &d->earlier, &d->noted);
++            if(alert)
++            {
++                if(r->alert_ms != 0U)
++                {
++                    ++r->alert_more;
++                }
++                else
++                {
++                    if(d->name[0] != '\0') (void)snprintf(r->alert_name, sizeof(r->alert_name), "%s", d->name);
++                    else (void)snprintf(r->alert_name, sizeof(r->alert_name), "%02X%02X%02X%02X%02X%02X",
++                                        addr[0], addr[1], addr[2], addr[3], addr[4], addr[5]);
++                    r->alert_earlier = d->earlier;
++                    r->alert_more = 0U;
++                    r->alert_ms = now;
++                    r->alert_beep = true;
++                }
++            }
++        }
++    }
++    (void)xSemaphoreGive(r->lock);
++}
++
++static void on_ap_(const wifi_ap_record_t *ap)
++{
++    heard_(TRICK_KIND_WIFI, ap->bssid, ap->primary, ap->rssi, (const char *)ap->ssid,
++           strnlen((const char *)ap->ssid, sizeof(ap->ssid)), false, 0.4f);
++}
++
++static void on_ble_(const esp_ble_gap_cb_param_t *p)
++{
++    if((p == NULL) || (p->scan_rst.search_evt != ESP_GAP_SEARCH_INQ_RES_EVT)) return;
++    uint8_t len = 0U;
++    uint8_t *adv = (uint8_t *)p->scan_rst.ble_adv;
++    uint8_t *name = esp_ble_resolve_adv_data(adv, ESP_BLE_AD_TYPE_NAME_CMPL, &len);
++    if((name == NULL) || (len == 0U)) name = esp_ble_resolve_adv_data(adv, ESP_BLE_AD_TYPE_NAME_SHORT, &len);
++    const bool random = (p->scan_rst.ble_addr_type == BLE_ADDR_TYPE_RANDOM) ||
++                        (p->scan_rst.ble_addr_type == BLE_ADDR_TYPE_RPA_RANDOM);
++    heard_(TRICK_KIND_BLE, p->scan_rst.bda, 0U, p->scan_rst.rssi, (const char *)name, (name != NULL) ? len : 0U,
++           trick_ble_addr_rotates(random, p->scan_rst.bda), 0.2f);
++}
++
++/* Locked on an access point: its own beacons arrive about ten times a second. */
++static void on_beacon_(void *buf, wifi_promiscuous_pkt_type_t type)
++{
++    const wifi_promiscuous_pkt_t *pkt = buf;
++    radar_t *r = s_r;
++    if((r == NULL) || (type != WIFI_PKT_MGMT) || (pkt->rx_ctrl.sig_len < 24U) || (pkt->payload[0] != 0x80U) ||
++       (memcmp(&pkt->payload[10], r->lock_addr, 6U) != 0))
++    {
++        return;
++    }
++    heard_(TRICK_KIND_WIFI, r->lock_addr, r->lock_channel, pkt->rx_ctrl.rssi, NULL, 0U, false, 0.1f);
++}
++
++/* ---- Radio worker: the only task that starts and stops radios or writes the memory ---- */
++
++typedef enum
++{
++    RADIO_OFF = 0,
++    RADIO_SCAN,
++    RADIO_BEACON,
++    RADIO_BLE,
++} radio_t;
++
++static radio_t radio_switch_(radar_t *r, radio_t from, radio_t to)
++{
++    bool ok = true;
++    if(from == RADIO_BEACON)
++    {
++        (void)poom_wifi_ctrl_set_promiscuous(false);
++        (void)poom_wifi_ctrl_set_promiscuous_rx_cb(NULL);
++    }
++    if(from == RADIO_BLE)
++    {
++        poom_ble_scan_register_cb(NULL);
++        (void)poom_ble_scan_stop();
++    }
++    const bool had_wifi = (from == RADIO_SCAN) || (from == RADIO_BEACON);
++    const bool want_wifi = (to == RADIO_SCAN) || (to == RADIO_BEACON);
++    if(had_wifi && !want_wifi) trick_wifi_stop();
++    if(want_wifi && !had_wifi) ok = trick_wifi_start();
++
++    if(ok && (to == RADIO_BEACON))
++    {
++        const wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT};
++        (void)esp_wifi_set_promiscuous_filter(&filter);
++        (void)poom_wifi_ctrl_set_promiscuous_rx_cb(on_beacon_);
++        ok = (poom_wifi_ctrl_set_promiscuous(true) == ESP_OK) &&
++             (esp_wifi_set_channel(r->lock_channel, WIFI_SECOND_CHAN_NONE) == ESP_OK);
++    }
++    if(to == RADIO_BLE)
++    {
++        poom_ble_scan_set_uart_forward_enabled(false);
++        poom_ble_scan_set_scan_type(BLE_SCAN_TYPE_ACTIVE);
++        poom_ble_scan_set_filter_type(BLE_SCAN_FILTER_ALLOW_ALL);
++        poom_ble_scan_register_cb(on_ble_);
++        ok = poom_ble_scan_start() == ESP_OK;
++    }
++    r->radio_error = !ok;
++    return to;
++}
++
++static void radar_worker_(void *arg)
++{
++    radar_t *r = arg;
++    radio_t radio = RADIO_OFF;
++    uint32_t saved_ms = now_ms_();
++
++    while(!r->stop)
++    {
++        const radio_t want = (r->kind == TRICK_KIND_BLE) ? RADIO_BLE : r->locked ? RADIO_BEACON : RADIO_SCAN;
++        if(radio != want) radio = radio_switch_(r, radio, want);
++        if((radio == RADIO_SCAN) && !r->radio_error) trick_wifi_scan_next(on_ap_);
++        else vTaskDelay(pdMS_TO_TICKS(50U));
++        if((now_ms_() - saved_ms) > RADAR_SAVE_MS)
++        {
++            trick_seen_save();
++            saved_ms = now_ms_();
++        }
++    }
++    (void)radio_switch_(r, radio, RADIO_OFF);
++    r->worker_done = true;
++    vTaskDelete(NULL);
++}
++
++/* ---- Screen ---- */
++
++/* Next device by signal strength: dir +1 = weaker, -1 = stronger, 0 = strongest. */
++static int pick_(const radar_t *r, int dir, uint32_t now)
++{
++    int best = -1;
++    for(int i = 0; i < r->count; ++i)
++    {
++        const radar_dev_t *d = &r->dev[i];
++        if((d->kind != (uint8_t)r->kind) || !fresh_(d, now) || (i == r->sel && dir != 0)) continue;
++        if((dir != 0) && (r->sel >= 0))
++        {
++            const radar_dev_t *cur = &r->dev[r->sel];
++            const bool weaker = (d->rssi < cur->rssi) || ((d->rssi == cur->rssi) && (i > r->sel));
++            if(weaker != (dir > 0)) continue;
++        }
++        if((best < 0) || ((dir > 0 || dir == 0) ? (d->rssi > r->dev[best].rssi) : (d->rssi < r->dev[best].rssi))) best = i;
++    }
++    return (best < 0) ? r->sel : best;
++}
++
++static float radius_(float metres)
++{
++    const float f = logf(1.0f + metres) / logf(1.0f + RADAR_RANGE_M);
++    return (float)RADAR_R * ((f > 1.0f) ? 1.0f : f);
++}
++
++static void dot_(float cx, float cy, uint8_t size)
++{
++    const int16_t x = (int16_t)lroundf(cx) - (size / 2), y = (int16_t)lroundf(cy) - (size / 2) + TRICK_UI_LIFT;
++    poom_arduboy_fill_rect(x, y, size, size, WHITE);
++}
++
++static void draw_scope_(const radar_t *r, uint32_t now)
++{
++    const float heading = trick_motion_heading();
++    const uint32_t now_s = (now / 1000U) + 1U;
++    const float sweep = (float)(now % 3000U) * (2.0f * 3.14159265f / 3000.0f);
++
++    poom_arduboy_draw_circle(RADAR_CX, RADAR_CY + TRICK_UI_LIFT, RADAR_R, WHITE);
++    for(int i = 0; i < 8; ++i)
++    {
++        /* 10 m mark */
++        const float a = (float)i * 0.785398f, q = radius_(10.0f);
++        dot_(RADAR_CX + (q * sinf(a)), RADAR_CY - (q * cosf(a)), 1U);
++    }
++    poom_arduboy_draw_line(RADAR_CX, RADAR_CY + TRICK_UI_LIFT, (int16_t)(RADAR_CX + (RADAR_R * sinf(sweep))),
++                           (int16_t)(RADAR_CY + TRICK_UI_LIFT - (RADAR_R * cosf(sweep))), WHITE);
++
++    for(int i = 0; i < r->count; ++i)
++    {
++        const radar_dev_t *d = &r->dev[i];
++        float dir;
++        if((d->kind != (uint8_t)r->kind) || !fresh_(d, now) || (r->locked && (i != r->sel))) continue;
++        const float q = radius_(trick_distance_m(r->kind, d->channel, d->rssi));
++        if(trick_bearing_fit(&d->bearing, now_s, &dir))
++        {
++            const float a = (dir - heading) * 3.14159265f / 180.0f;
++            const float x = RADAR_CX + (q * sinf(a)), y = RADAR_CY - (q * cosf(a));
++            dot_(x, y, (i == r->sel) ? 4U : 2U);
++            if((i == r->sel) && ((now / 300U) & 1U))
++            {
++                poom_arduboy_draw_circle((int16_t)lroundf(x), (int16_t)lroundf(y) + TRICK_UI_LIFT, 4, WHITE);
++            }
++        }
++        else if(i == r->sel)
++        {
++            for(int k = 0; k < 24; ++k)
++            {
++                const float a = (float)k * 0.2617994f;
++                dot_(RADAR_CX + (q * sinf(a)), RADAR_CY - (q * cosf(a)), 1U);
++            }
++        }
++    }
++}
++
++static void draw_panel_(const radar_t *r, uint32_t now)
++{
++    char line[24];
++    uint8_t nearby = 0U;
++
++    for(int i = 0; i < r->count; ++i)
++    {
++        if((r->dev[i].kind == (uint8_t)r->kind) && fresh_(&r->dev[i], now)) ++nearby;
++    }
++    if(r->radio_error)
++    {
++        trick_ui_text(PANEL_X, 24, "RADIO ERROR");
++        return;
++    }
++    if(r->sel < 0)
++    {
++        trick_ui_text(PANEL_X, 24, "SEARCHING...");
++        return;
++    }
++
++    const radar_dev_t *d = &r->dev[r->sel];
++    float dir;
++    if(d->name[0] != '\0') trick_ui_text_clip(PANEL_X, 9, d->name);
++    else
++    {
++        (void)snprintf(line, sizeof(line), "%02X%02X%02X%02X%02X%02X", d->addr[0], d->addr[1], d->addr[2],
++                       d->addr[3], d->addr[4], d->addr[5]);
++        trick_ui_text(PANEL_X, 9, line);
++    }
++
++    if(!fresh_(d, now)) (void)snprintf(line, sizeof(line), "SIGNAL LOST");
++    else (void)snprintf(line, sizeof(line), "~%d M  %d DBM", (int)lroundf(trick_distance_m(r->kind, d->channel, d->rssi)),
++                        (int)lroundf(d->rssi));
++    /* The compact font has no tilde. */
++    if(line[0] == '~')
++    {
++        trick_ui_text(PANEL_X, 17, "ABOUT");
++        trick_ui_text(PANEL_X + 24, 17, &line[1]);
++    }
++    else trick_ui_text(PANEL_X, 17, line);
++
++    const trick_motion_state_t motion = trick_motion_state();
++    const uint32_t now_s = (now / 1000U) + 1U;
++    if(motion == TRICK_MOTION_ERROR) trick_ui_text(PANEL_X, 25, "NO MOTION SENSOR");
++    else if(motion != TRICK_MOTION_READY) trick_ui_text(PANEL_X, 25, "HOLD STILL...");
++    else if(trick_bearing_fit(&d->bearing, now_s, &dir)) trick_ui_text(PANEL_X, 25, trick_ui_side(dir - trick_motion_heading()));
++    else
++    {
++        const unsigned pct = (100U * trick_bearing_coverage(&d->bearing, now_s)) / TRICK_BEARING_BINS;
++        if(pct >= 95U) (void)snprintf(line, sizeof(line), "NO CLEAR DIRECTION");
++        else (void)snprintf(line, sizeof(line), "TURN AROUND %u%%", pct);
++        trick_ui_text(PANEL_X, 25, line);
++    }
++
++    if(d->rotates) (void)snprintf(line, sizeof(line), "CHANGING ADDRESS");
++    else if(!d->noted || (trick_seen_table()->entries == NULL)) (void)snprintf(line, sizeof(line), "NO SD: NO MEMORY");
++    else if(d->earlier == 0U) (void)snprintf(line, sizeof(line), "NEW ADDRESS");
++    else (void)snprintf(line, sizeof(line), "SEEN %u TIME%s", (unsigned)d->earlier, (d->earlier == 1U) ? "" : "S");
++    trick_ui_text(PANEL_X, 33, line);
++
++    if(d->kind == TRICK_KIND_WIFI) (void)snprintf(line, sizeof(line), "CHANNEL %u", (unsigned)d->channel);
++    else (void)snprintf(line, sizeof(line), "BLUETOOTH LE");
++    trick_ui_text(PANEL_X, 41, line);
++    (void)snprintf(line, sizeof(line), "%u NEARBY", (unsigned)nearby);
++    trick_ui_text(PANEL_X, 48, line);
++}
++
++static void draw_alert_(const radar_t *r)
++{
++    char line[24];
++    poom_arduboy_fill_rect(10, 14 + TRICK_UI_LIFT, 108, 34, BLACK);
++    poom_arduboy_draw_rect(10, 14 + TRICK_UI_LIFT, 108, 34, WHITE);
++    poom_arduboy_set_text_size(1);
++    poom_arduboy_set_cursor(28, 17 + TRICK_UI_LIFT);
++    (void)poom_arduboy_print("SEEN BEFORE!");
++    trick_ui_text(15, 28, r->alert_name);
++    if(r->alert_more > 0U) (void)snprintf(line, sizeof(line), "AND %u MORE", (unsigned)r->alert_more);
++    else (void)snprintf(line, sizeof(line), "ON %u EARLIER VISIT%s", (unsigned)r->alert_earlier, (r->alert_earlier == 1U) ? "" : "S");
++    trick_ui_text(15, 38, line);
++}
++
++static void radar_task_(void *arg)
++{
++    radar_t *r;
++    bool running = true;
++    (void)arg;
++
++    r = heap_caps_calloc(1U, sizeof(*r), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++    if(r != NULL) r->lock = xSemaphoreCreateMutex();
++    if((r == NULL) || (r->lock == NULL))
++    {
++        free(r);
++        trick_ui_message("RADAR", "NOT ENOUGH MEMORY", "");
++        while(trick_ui_button(1000U) != BUTTON_B) {}
++        trick_ui_leave();
++        return;
++    }
++    r->sel = -1;
++    trick_ui_message("RADAR", "HOLD STILL A MOMENT", "THEN TURN AROUND SLOWLY");
++    (void)trick_seen_open(true);
++    (void)trick_motion_start();
++    buzzer_init(PIN_NUM_BUZZER);
++    s_r = r;
++    if(xTaskCreate(radar_worker_, "trick_radar", RADAR_WORK_STACK, r, RADAR_WORK_PRIO, NULL) != pdPASS)
++    {
++        r->worker_done = true;
++        r->radio_error = true;
++    }
++
++    while(running)
++    {
++        const uint8_t button = trick_ui_button(RADAR_TICK_MS);
++        bool beep;
++
++        (void)xSemaphoreTake(r->lock, portMAX_DELAY);
++        const uint32_t now = now_ms_();
++        if((r->alert_ms != 0U) && ((now - r->alert_ms) > RADAR_ALERT_MS)) r->alert_ms = 0U;
++
++        if((button != TRICK_UI_NONE) && (r->alert_ms != 0U) && (button != BUTTON_B)) r->alert_ms = 0U;
++        else if(button == BUTTON_B)
++        {
++            if(r->locked) r->locked = false;
++            else running = false;
++        }
++        else if((button == BUTTON_A) && r->locked) r->locked = false;
++        else if((button == BUTTON_A) && (r->sel >= 0))
++        {
++            (void)memcpy(r->lock_addr, r->dev[r->sel].addr, 6U);
++            r->lock_channel = r->dev[r->sel].channel;
++            r->user_picked = true;
++            r->locked = true;
++        }
++        else if(!r->locked && ((button == BUTTON_UP) || (button == BUTTON_DOWN)))
++        {
++            r->sel = pick_(r, (button == BUTTON_DOWN) ? 1 : -1, now);
++            r->user_picked = true;
++        }
++        else if(!r->locked && ((button == BUTTON_LEFT) || (button == BUTTON_RIGHT)))
++        {
++            r->kind = (r->kind == TRICK_KIND_WIFI) ? TRICK_KIND_BLE : TRICK_KIND_WIFI;
++            r->sel = -1;
++            r->user_picked = false;
++        }
++
++        if(!r->locked)
++        {
++            if((r->sel >= 0) && !fresh_(&r->dev[r->sel], now))
++            {
++                r->sel = -1;
++                r->user_picked = false;
++            }
++            if(!r->user_picked)
++            {
++                r->sel = -1;
++                r->sel = pick_(r, 0, now);
++            }
++        }
++
++        poom_arduboy_clear();
++        draw_scope_(r, now);
++        draw_panel_(r, now);
++        if(r->alert_ms != 0U) draw_alert_(r);
++        beep = r->alert_beep;
++        r->alert_beep = false;
++        const bool locked = r->locked;
++        const bool wifi = r->kind == TRICK_KIND_WIFI;
++        (void)xSemaphoreGive(r->lock);
++
++        trick_ui_finish(locked ? "RADAR LOCKED" : "RADAR", wifi ? "WIFI" : "BLUETOOTH", locked ? NULL : "PICK",
++                        locked ? "UNLOCK" : "LOCK", locked ? NULL : (wifi ? "BLE" : "WIFI"), "BACK");
++        if(beep)
++        {
++            buzzer_tone(1800U, 70U);
++            buzzer_tone(2600U, 110U);
++        }
++    }
++
++    trick_ui_message("RADAR", "SAVING...", "");
++    r->stop = true;
++    while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
++    s_r = NULL;
++    /* Let a radio callback that already read s_r finish. */
++    vTaskDelay(pdMS_TO_TICKS(50U));
++    trick_motion_stop();
++    trick_seen_close();
++    vSemaphoreDelete(r->lock);
++    free(r);
++    trick_ui_leave();
++}
++
++void menu_trick_radar_show(void)
++{
++    trick_ui_launch(radar_task_, "trick_radar_ui");
++}
+diff --git a/applications/poom_app_pack/src/menu_trick_seen.c b/applications/poom_app_pack/src/menu_trick_seen.c
+new file mode 100644
+index 0000000..95b2ada
+--- /dev/null
++++ b/applications/poom_app_pack/src/menu_trick_seen.c
+@@ -0,0 +1,125 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/*
++ * THE TRICK > SEEN BEFORE
++ *
++ * Shows the addresses RADAR remembers, most recent first. Muted ones stay in the list but no
++ * longer raise the alert, for the user's own devices.
++ */
++
++#include "menu_trick.h"
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "Arduboy2.h"
++#include "esp_heap_caps.h"
++#include "poom_ui_menu.h"
++#include "trick_seen.h"
++#include "trick_ui.h"
++
++#define SEEN_ROWS (5U)
++
++static int newest_first_(const void *a, const void *b)
++{
++    const trick_seen_entry_t *e = trick_seen_table()->entries;
++    const uint16_t ia = *(const uint16_t *)a, ib = *(const uint16_t *)b;
++    if(e[ia].last_session != e[ib].last_session) return (e[ia].last_session < e[ib].last_session) ? 1 : -1;
++    return (ia > ib) - (ia < ib);
++}
++
++static void draw_(const trick_seen_table_t *t, const uint16_t *order, uint16_t sel)
++{
++    char line[24];
++    const uint16_t top = (sel < 3U) ? 0U
++                         : ((t->count > SEEN_ROWS) && (sel > (t->count - 3U))) ? (uint16_t)(t->count - SEEN_ROWS)
++                         : (t->count > SEEN_ROWS) ? (uint16_t)(sel - 2U) : 0U;
++
++    poom_arduboy_clear();
++    poom_arduboy_set_text_size(1);
++    for(uint16_t row = 0U; (row < SEEN_ROWS) && ((top + row) < t->count); ++row)
++    {
++        const trick_seen_entry_t *e = &t->entries[order[top + row]];
++        const int16_t y = (int16_t)(12 + (row * 9U));
++        char id[16];
++        if(e->name[0] != '\0') (void)snprintf(id, sizeof(id), "%s", e->name);
++        else (void)snprintf(id, sizeof(id), "%02X%02X%02X%02X%02X%02X", e->addr[0], e->addr[1], e->addr[2], e->addr[3],
++                            e->addr[4], e->addr[5]);
++        (void)snprintf(line, sizeof(line), "%-14.14s%c%3u", id, ((e->flags & TRICK_SEEN_IGNORED) != 0U) ? 'm' : ' ',
++                       (unsigned)((e->visits > 999U) ? 999U : e->visits));
++        poom_arduboy_set_cursor(6, y);
++        (void)poom_arduboy_print(line);
++        if((top + row) == sel) poom_arduboy_fill_rect(3, (int16_t)(y - 1), 117, 9, INVERT);
++    }
++    poom_ui_scrollbar_draw(top, SEEN_ROWS, t->count);
++    (void)snprintf(line, sizeof(line), "%u", (unsigned)t->count);
++    const bool muted = (t->entries[order[sel]].flags & TRICK_SEEN_IGNORED) != 0U;
++    trick_ui_finish("SEEN BEFORE", line, "PICK", muted ? "UNMUTE" : "MUTE", "CLEAR", "BACK");
++}
++
++static void seen_task_(void *arg)
++{
++    trick_seen_table_t *t = trick_seen_table();
++    uint16_t *order = NULL;
++    uint16_t sel = 0U;
++    bool confirm = false;
++    const bool open = trick_seen_open(false);
++    (void)arg;
++
++    if(open && (t->count > 0U))
++    {
++        order = heap_caps_malloc(t->count * sizeof(*order), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++        if(order != NULL)
++        {
++            for(uint16_t i = 0U; i < t->count; ++i) order[i] = i;
++            qsort(order, t->count, sizeof(*order), newest_first_);
++        }
++    }
++
++    for(;;)
++    {
++        if(!open) trick_ui_message("SEEN BEFORE", "NEEDS AN SD CARD", "TO REMEMBER ADDRESSES");
++        else if((t->count == 0U) || (order == NULL)) trick_ui_message("SEEN BEFORE", "NOTHING REMEMBERED YET", "OPEN RADAR FIRST");
++        else if(confirm)
++        {
++            poom_arduboy_clear();
++            trick_ui_text(12, 24, "FORGET ALL ADDRESSES?");
++            trick_ui_text(12, 34, "THIS CANNOT BE UNDONE");
++            trick_ui_finish("SEEN BEFORE", NULL, NULL, "FORGET", NULL, "KEEP");
++        }
++        else draw_(t, order, sel);
++
++        const uint8_t button = trick_ui_button(1000U);
++        if(confirm)
++        {
++            if(button == BUTTON_A)
++            {
++                t->count = 0U;
++                t->dirty = true;
++            }
++            if((button == BUTTON_A) || (button == BUTTON_B)) confirm = false;
++            continue;
++        }
++        if(button == BUTTON_B) break;
++        if(!open || (t->count == 0U) || (order == NULL)) continue;
++        if(button == BUTTON_DOWN) sel = (uint16_t)((sel + 1U) % t->count);
++        else if(button == BUTTON_UP) sel = (uint16_t)((sel + t->count - 1U) % t->count);
++        else if(button == BUTTON_RIGHT) confirm = true;
++        else if(button == BUTTON_A)
++        {
++            t->entries[order[sel]].flags ^= TRICK_SEEN_IGNORED;
++            t->dirty = true;
++        }
++    }
++
++    trick_seen_close();
++    free(order);
++    trick_ui_leave();
++}
++
++void menu_trick_seen_show(void)
++{
++    trick_ui_launch(seen_task_, "trick_seen_ui");
++}
+diff --git a/applications/poom_app_pack/src/trick_core.c b/applications/poom_app_pack/src/trick_core.c
+new file mode 100644
+index 0000000..e624442
+--- /dev/null
++++ b/applications/poom_app_pack/src/trick_core.c
+@@ -0,0 +1,188 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++#include "trick_core.h"
++
++#include <math.h>
++#include <string.h>
++
++#define TRICK_PI_F             (3.14159265f)
++#define TRICK_BIN_DEG          (360.0f / (float)TRICK_BEARING_BINS)
++/* A fit needs readings from most of the circle and no large unseen gap. */
++#define TRICK_FIT_MIN_BINS     (10U)
++#define TRICK_FIT_MAX_GAP      (4U)
++/* Peak-to-mean swing (dB) that body shadowing must produce, and how far it must exceed noise. */
++#define TRICK_FIT_MIN_SWING_DB (1.5f)
++#define TRICK_FIT_MIN_SIGMA    (3.0f)
++
++float trick_distance_m(trick_kind_t kind, uint8_t channel, float rssi_dbm)
++{
++    /* Typical signal at 1 m and indoor path-loss exponent 2.7. Walls and transmit power shift
++     * the result by a factor of two or more, so callers must label it as an estimate. */
++    const float at_1m = (kind == TRICK_KIND_BLE) ? -59.0f : (channel > 14U) ? -46.0f : -40.0f;
++    const float d = powf(10.0f, (at_1m - rssi_dbm) / 27.0f);
++    return (d < 0.3f) ? 0.3f : (d > 150.0f) ? 150.0f : d;
++}
++
++float trick_wrap360(float deg)
++{
++    deg = fmodf(deg, 360.0f);
++    if(deg < 0.0f) deg += 360.0f;
++    return (deg >= 360.0f) ? 0.0f : deg;
++}
++
++/* cos() of each bin's direction. The radar fits every visible device on each redraw and the C5 has
++ * no floating point unit, so the values are not recomputed. */
++static const float s_cos[TRICK_BEARING_BINS] = {
++    1.0f, 0.92387953f, 0.70710678f, 0.38268343f, 0.0f, -0.38268343f, -0.70710678f, -0.92387953f,
++    -1.0f, -0.92387953f, -0.70710678f, -0.38268343f, 0.0f, 0.38268343f, 0.70710678f, 0.92387953f,
++};
++
++static float bin_cos_(uint32_t i)
++{
++    return s_cos[i % TRICK_BEARING_BINS];
++}
++
++static float bin_sin_(uint32_t i)
++{
++    return s_cos[(i + (3U * TRICK_BEARING_BINS / 4U)) % TRICK_BEARING_BINS];
++}
++
++static bool bin_live_(const trick_bearing_t *b, uint32_t i, uint32_t now_s)
++{
++    return (b->stamp_s[i] != 0U) && ((now_s - b->stamp_s[i]) <= TRICK_BEARING_AGE_S);
++}
++
++void trick_bearing_add(trick_bearing_t *b, float heading_deg, float rssi_dbm, uint32_t now_s)
++{
++    const uint32_t i = (uint32_t)((trick_wrap360(heading_deg) / TRICK_BIN_DEG) + 0.5f) % TRICK_BEARING_BINS;
++    const int16_t v = (int16_t)lroundf(rssi_dbm * 16.0f);
++
++    b->rssi_x16[i] = bin_live_(b, i, now_s) ? (int16_t)((((int32_t)b->rssi_x16[i] * 3) + v) / 4) : v;
++    b->stamp_s[i] = now_s;
++}
++
++uint8_t trick_bearing_coverage(const trick_bearing_t *b, uint32_t now_s)
++{
++    uint8_t n = 0U;
++    for(uint32_t i = 0U; i < TRICK_BEARING_BINS; ++i) n = (uint8_t)(n + (bin_live_(b, i, now_s) ? 1U : 0U));
++    return n;
++}
++
++bool trick_bearing_fit(const trick_bearing_t *b, uint32_t now_s, float *out_deg)
++{
++    /* Least squares for rssi = m + a*cos(heading) + b*sin(heading). */
++    float n = 0.0f, c = 0.0f, s = 0.0f, cc = 0.0f, cs = 0.0f, ss = 0.0f;
++    float r = 0.0f, rc = 0.0f, rs = 0.0f, err = 0.0f;
++    uint32_t gap = 0U;
++
++    if(trick_bearing_coverage(b, now_s) < TRICK_FIT_MIN_BINS) return false;
++    for(uint32_t i = 0U; i < 2U * TRICK_BEARING_BINS; ++i)
++    {
++        gap = bin_live_(b, i % TRICK_BEARING_BINS, now_s) ? 0U : gap + 1U;
++        if(gap > TRICK_FIT_MAX_GAP) return false;
++    }
++
++    for(uint32_t i = 0U; i < TRICK_BEARING_BINS; ++i)
++    {
++        if(!bin_live_(b, i, now_s)) continue;
++        const float x = bin_cos_(i), y = bin_sin_(i), v = (float)b->rssi_x16[i] / 16.0f;
++        n += 1.0f; c += x; s += y; cc += x * x; cs += x * y; ss += y * y;
++        r += v; rc += v * x; rs += v * y;
++    }
++    /* Remove the mean, then solve the remaining 2x2 system. */
++    cc -= c * c / n; ss -= s * s / n; cs -= c * s / n;
++    rc -= r * c / n; rs -= r * s / n;
++    const float det = (cc * ss) - (cs * cs);
++    if(det < 1.0f) return false;
++    const float ka = ((rc * ss) - (rs * cs)) / det;
++    const float kb = ((rs * cc) - (rc * cs)) / det;
++    const float mean = (r - (ka * c) - (kb * s)) / n;
++    const float swing = sqrtf((ka * ka) + (kb * kb));
++
++    for(uint32_t i = 0U; i < TRICK_BEARING_BINS; ++i)
++    {
++        if(!bin_live_(b, i, now_s)) continue;
++        const float e = ((float)b->rssi_x16[i] / 16.0f) - mean - (ka * bin_cos_(i)) - (kb * bin_sin_(i));
++        err += e * e;
++    }
++    const float sigma = sqrtf((err / (n - 3.0f)) * (2.0f / n));
++    if((swing < TRICK_FIT_MIN_SWING_DB) || (swing < (TRICK_FIT_MIN_SIGMA * sigma))) return false;
++
++    *out_deg = trick_wrap360(atan2f(kb, ka) * 180.0f / TRICK_PI_F);
++    return true;
++}
++
++bool trick_ble_addr_rotates(bool is_random, const uint8_t addr[6])
++{
++    /* Top two bits: 11 = static random (stable), 01/00 = private (rotates). */
++    return is_random && ((addr[0] & 0xC0U) != 0xC0U);
++}
++
++void trick_clean_name(char *dst, size_t dst_len, const char *src, size_t src_len)
++{
++    size_t n = 0U;
++    if(dst_len == 0U) return;
++    for(size_t i = 0U; (i < src_len) && (src[i] != '\0') && ((n + 1U) < dst_len); ++i)
++    {
++        const char ch = src[i];
++        dst[n++] = ((ch < 0x20) || (ch > 0x7E) || (ch == ',') || (ch == '"')) ? '_' : ch;
++    }
++    dst[n] = '\0';
++}
++
++bool trick_seen_table_note(trick_seen_table_t *t, trick_kind_t kind, const uint8_t addr[6],
++                           const char *name, uint16_t *earlier)
++{
++    trick_seen_entry_t *e = NULL;
++    trick_seen_entry_t *oldest = NULL;
++
++    *earlier = 0U;
++    if((t->entries == NULL) || (t->cap == 0U)) return false;
++
++    for(uint16_t i = 0U; i < t->count; ++i)
++    {
++        trick_seen_entry_t *it = &t->entries[i];
++        if((it->kind == (uint8_t)kind) && (memcmp(it->addr, addr, 6U) == 0))
++        {
++            e = it;
++            break;
++        }
++        /* Ignored entries are the user's choice: keep them when space runs out. */
++        if(((it->flags & TRICK_SEEN_IGNORED) == 0U) &&
++           ((oldest == NULL) || (it->last_session < oldest->last_session)))
++        {
++            oldest = it;
++        }
++    }
++
++    if(e == NULL)
++    {
++        e = (t->count < t->cap) ? &t->entries[t->count++] : oldest;
++        if(e == NULL) return false;
++        (void)memset(e, 0, sizeof(*e));
++        (void)memcpy(e->addr, addr, 6U);
++        e->kind = (uint8_t)kind;
++        e->visits = 1U;
++        e->last_session = t->session;
++        trick_clean_name(e->name, sizeof(e->name), (name != NULL) ? name : "", sizeof(e->name));
++        t->dirty = true;
++        return false;
++    }
++
++    if((e->name[0] == '\0') && (name != NULL) && (name[0] != '\0'))
++    {
++        trick_clean_name(e->name, sizeof(e->name), name, sizeof(e->name));
++        t->dirty = true;
++    }
++    if(e->last_session == t->session)
++    {
++        *earlier = (uint16_t)(e->visits - 1U);
++        return false;
++    }
++    *earlier = e->visits;
++    if(e->visits < UINT16_MAX) ++e->visits;
++    e->last_session = t->session;
++    t->dirty = true;
++    return (e->flags & TRICK_SEEN_IGNORED) == 0U;
++}
+diff --git a/applications/poom_app_pack/src/trick_motion.c b/applications/poom_app_pack/src/trick_motion.c
+new file mode 100644
+index 0000000..9f7633b
+--- /dev/null
++++ b/applications/poom_app_pack/src/trick_motion.c
+@@ -0,0 +1,176 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++#include "trick_motion.h"
++
++#include <math.h>
++#include <string.h>
++
++#include "esp_timer.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++#include "poom_imu_stream.h"
++#include "trick_core.h"
++
++#define MOTION_STACK        (3072U)
++#define MOTION_PRIO         (5U)
++#define MOTION_TICK_MS      (10U)
++#define MOTION_STEP_POLL_MS (250U)
++#define MOTION_STILL_N      (64U)   /* about 0.7 s at 104 Hz */
++#define MOTION_STILL_DPS    (2.5f)  /* peak-to-peak gyro reading while held still */
++#define MOTION_STILL_MG     (60.0f)
++#define MOTION_BIAS_MAX     (12.0f) /* larger offsets are a slow turn, not sensor bias */
++#define MOTION_REBIAS_MAX   (1.0f)
++
++static TaskHandle_t s_task;
++static volatile bool s_run;
++static volatile trick_motion_state_t s_state;
++static volatile float s_heading;
++static volatile uint32_t s_steps;
++
++typedef struct
++{
++    float lo[6], hi[6], sum[3];
++    uint32_t n;
++} still_t;
++
++/* Learns the gyro's zero offset whenever the POOM rests. Returns true when a window was still. */
++static bool still_update_(still_t *w, const float v[6], float bias[3])
++{
++    bool still = false;
++    for(int i = 0; i < 6; ++i)
++    {
++        if((w->n == 0U) || (v[i] < w->lo[i])) w->lo[i] = v[i];
++        if((w->n == 0U) || (v[i] > w->hi[i])) w->hi[i] = v[i];
++        if((w->hi[i] - w->lo[i]) > ((i < 3) ? MOTION_STILL_DPS : MOTION_STILL_MG))
++        {
++            (void)memset(w, 0, sizeof(*w));
++            return false;
++        }
++    }
++    for(int i = 0; i < 3; ++i) w->sum[i] += v[i];
++    if(++w->n >= MOTION_STILL_N)
++    {
++        const float limit = (s_state == TRICK_MOTION_READY) ? MOTION_REBIAS_MAX : MOTION_BIAS_MAX;
++        still = true;
++        for(int i = 0; i < 3; ++i)
++        {
++            const float ref = (s_state == TRICK_MOTION_READY) ? bias[i] : 0.0f;
++            if(fabsf((w->sum[i] / (float)w->n) - ref) > limit) still = false;
++        }
++        if(still)
++        {
++            for(int i = 0; i < 3; ++i) bias[i] = w->sum[i] / (float)w->n;
++        }
++        (void)memset(w, 0, sizeof(*w));
++    }
++    return still;
++}
++
++static void motion_task_(void *arg)
++{
++    still_t window = {0};
++    float bias[3] = {0}, up[3] = {0}, last_rate = 0.0f, acc[3] = {0};
++    bool have_acc = false;
++    int64_t last_us = 0, last_step_us = 0;
++    uint16_t last_steps = 0U;
++    (void)arg;
++
++    while(s_run)
++    {
++        poom_imu_data_t d;
++        const int64_t now = esp_timer_get_time();
++
++        if(poom_imu_stream_read_data(&d))
++        {
++            if(d.acceleration_fresh)
++            {
++                for(int i = 0; i < 3; ++i)
++                {
++                    acc[i] = d.acceleration_mg[i];
++                    up[i] = have_acc ? (up[i] + (0.05f * (acc[i] - up[i]))) : acc[i];
++                }
++                have_acc = true;
++            }
++            if(d.angular_rate_fresh && have_acc)
++            {
++                const float g = sqrtf((up[0] * up[0]) + (up[1] * up[1]) + (up[2] * up[2]));
++                float v[6], rate = 0.0f;
++                for(int i = 0; i < 3; ++i)
++                {
++                    v[i] = d.angular_rate_mdps[i] / 1000.0f;
++                    v[i + 3] = acc[i];
++                    if(g > 300.0f) rate += (v[i] - bias[i]) * up[i] / g;
++                }
++                if(still_update_(&window, v, bias)) s_state = TRICK_MOTION_READY;
++                /* At rest the accelerometer points up, so a positive rate is counter-clockwise. */
++                if((s_state == TRICK_MOTION_READY) && (last_us != 0))
++                {
++                    float dt = (float)(now - last_us) / 1000000.0f;
++                    if(dt > 0.25f) dt = 0.25f;
++                    s_heading = trick_wrap360(s_heading - (0.5f * (rate + last_rate) * dt));
++                }
++                last_rate = rate;
++                last_us = now;
++            }
++        }
++        if((now - last_step_us) >= ((int64_t)MOTION_STEP_POLL_MS * 1000LL))
++        {
++            uint16_t steps;
++            last_step_us = now;
++            if(poom_imu_stream_steps_read(&steps))
++            {
++                s_steps += (uint16_t)(steps - last_steps);
++                last_steps = steps;
++            }
++        }
++        vTaskDelay(pdMS_TO_TICKS(MOTION_TICK_MS));
++    }
++    s_task = NULL;
++    vTaskDelete(NULL);
++}
++
++bool trick_motion_start(void)
++{
++    trick_motion_stop();
++    s_heading = 0.0f;
++    s_steps = 0U;
++    if(!poom_imu_stream_init_gestures())
++    {
++        s_state = TRICK_MOTION_ERROR;
++        return false;
++    }
++    (void)poom_imu_stream_steps_start();
++    s_state = TRICK_MOTION_CALIBRATING;
++    s_run = true;
++    if(xTaskCreate(motion_task_, "trick_motion", MOTION_STACK, NULL, MOTION_PRIO, &s_task) != pdPASS)
++    {
++        s_run = false;
++        s_task = NULL;
++        s_state = TRICK_MOTION_ERROR;
++        return false;
++    }
++    return true;
++}
++
++void trick_motion_stop(void)
++{
++    s_run = false;
++    while(s_task != NULL) vTaskDelay(pdMS_TO_TICKS(MOTION_TICK_MS));
++    s_state = TRICK_MOTION_OFF;
++}
++
++trick_motion_state_t trick_motion_state(void)
++{
++    return s_state;
++}
++
++float trick_motion_heading(void)
++{
++    return s_heading;
++}
++
++uint32_t trick_motion_steps(void)
++{
++    return s_steps;
++}
+diff --git a/applications/poom_app_pack/src/trick_seen.c b/applications/poom_app_pack/src/trick_seen.c
+new file mode 100644
+index 0000000..ece5eb2
+--- /dev/null
++++ b/applications/poom_app_pack/src/trick_seen.c
+@@ -0,0 +1,164 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++#include "trick_seen.h"
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include "esp_heap_caps.h"
++#include "esp_timer.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/semphr.h"
++#include "sd_card.h"
++
++#define SEEN_FILE         TRICK_SD_DIR "/seen.bin"
++#define SEEN_TEMP         TRICK_SD_DIR "/seen.tmp"
++#define SEEN_BAD          TRICK_SD_DIR "/seen.bad"
++#define SEEN_MAGIC        (0x314B5254UL) /* "TRK1" */
++#define SEEN_REOPEN_US    (600000000LL)
++
++typedef struct
++{
++    uint32_t magic;
++    uint16_t session;
++    uint16_t count;
++} seen_header_t;
++
++static trick_seen_table_t s_table;
++static SemaphoreHandle_t s_lock;
++static bool s_we_mounted;
++/* End of the last visit in this boot; negative until the first one ends. */
++static int64_t s_last_end_us = -1;
++static bool s_visiting;
++
++bool trick_sd_begin(void)
++{
++    s_we_mounted = !sd_card_is_mounted();
++    if(s_we_mounted && (sd_card_mount() != ESP_OK))
++    {
++        s_we_mounted = false;
++        return false;
++    }
++    (void)mkdir(TRICK_SD_DIR, 0775);
++    return true;
++}
++
++void trick_sd_end(void)
++{
++    if(s_we_mounted) (void)sd_card_unmount();
++    s_we_mounted = false;
++}
++
++static bool seen_load_file_(const char *path)
++{
++    seen_header_t h;
++    bool ok = false;
++    FILE *f = fopen(path, "rb");
++    if(f == NULL) return false;
++    if((fread(&h, sizeof(h), 1U, f) == 1U) && (h.magic == SEEN_MAGIC) && (h.count <= s_table.cap) &&
++       (fread(s_table.entries, sizeof(trick_seen_entry_t), h.count, f) == h.count))
++    {
++        s_table.count = h.count;
++        s_table.session = h.session;
++        ok = true;
++        /* Text comes from a removable card: never trust its terminators. */
++        for(uint16_t i = 0U; i < h.count; ++i) s_table.entries[i].name[sizeof(s_table.entries[i].name) - 1U] = '\0';
++    }
++    (void)fclose(f);
++    return ok;
++}
++
++bool trick_seen_open(bool new_visit)
++{
++    struct stat st;
++
++    if(s_lock == NULL) s_lock = xSemaphoreCreateMutex();
++    if((s_lock == NULL) || (s_table.entries != NULL)) return s_table.entries != NULL;
++
++    (void)memset(&s_table, 0, sizeof(s_table));
++    if(!trick_sd_begin()) return false;
++
++    s_table.cap = TRICK_SEEN_CAP;
++    s_table.entries = heap_caps_calloc(s_table.cap, sizeof(trick_seen_entry_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
++    if(s_table.entries != NULL)
++    {
++        /* seen.tmp alone means power was lost between the two renames of a save. */
++        if(!seen_load_file_(SEEN_FILE))
++        {
++            if(stat(SEEN_FILE, &st) == 0)
++            {
++                (void)unlink(SEEN_BAD);
++                (void)rename(SEEN_FILE, SEEN_BAD);
++            }
++            (void)seen_load_file_(SEEN_TEMP);
++        }
++        if(new_visit && ((s_table.session == 0U) || (s_last_end_us < 0) ||
++                         ((esp_timer_get_time() - s_last_end_us) > SEEN_REOPEN_US)))
++        {
++            ++s_table.session;
++            s_table.dirty = true;
++        }
++    }
++    trick_sd_end();
++    s_visiting = new_visit;
++    return s_table.entries != NULL;
++}
++
++bool trick_seen_note(trick_kind_t kind, const uint8_t addr[6], const char *name,
++                     uint16_t *earlier, bool *done)
++{
++    bool alert = false;
++    *earlier = 0U;
++    *done = true;
++    if(s_table.entries == NULL) return false;
++    if(xSemaphoreTake(s_lock, 0) != pdTRUE)
++    {
++        *done = false;
++        return false;
++    }
++    alert = trick_seen_table_note(&s_table, kind, addr, name, earlier);
++    (void)xSemaphoreGive(s_lock);
++    return alert;
++}
++
++void trick_seen_save(void)
++{
++    if((s_table.entries == NULL) || !s_table.dirty) return;
++    (void)xSemaphoreTake(s_lock, portMAX_DELAY);
++    if(trick_sd_begin())
++    {
++        const seen_header_t h = {.magic = SEEN_MAGIC, .session = s_table.session, .count = s_table.count};
++        FILE *f = fopen(SEEN_TEMP, "wb");
++        if(f != NULL)
++        {
++            bool ok = (fwrite(&h, sizeof(h), 1U, f) == 1U) &&
++                      (fwrite(s_table.entries, sizeof(trick_seen_entry_t), h.count, f) == h.count);
++            ok = (fclose(f) == 0) && ok;
++            if(ok)
++            {
++                (void)unlink(SEEN_FILE);
++                if(rename(SEEN_TEMP, SEEN_FILE) == 0) s_table.dirty = false;
++            }
++        }
++        trick_sd_end();
++    }
++    (void)xSemaphoreGive(s_lock);
++}
++
++void trick_seen_close(void)
++{
++    if(s_table.entries == NULL) return;
++    trick_seen_save();
++    if(s_visiting) s_last_end_us = esp_timer_get_time();
++    free(s_table.entries);
++    (void)memset(&s_table, 0, sizeof(s_table));
++}
++
++trick_seen_table_t *trick_seen_table(void)
++{
++    return &s_table;
++}
+diff --git a/applications/poom_app_pack/src/trick_ui.c b/applications/poom_app_pack/src/trick_ui.c
+new file mode 100644
+index 0000000..374b1d2
+--- /dev/null
++++ b/applications/poom_app_pack/src/trick_ui.c
+@@ -0,0 +1,128 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++#include "trick_ui.h"
++
++#include <math.h>
++#include <string.h>
++
++#include "Arduboy2.h"
++#include "freertos/queue.h"
++#include "freertos/task.h"
++#include "input_events.h"
++#include "poom_sbus.h"
++#include "poom_ui_menu.h"
++#include "trick_core.h"
++
++#define POOM_MENU_RESUME_TOPIC "poom/menu/resume"
++#define UI_STACK               (6144U) /* mounts the SD card and prints floats */
++#define UI_PRIO                (4U)
++
++#ifndef BUTTON_SINGLE_CLICK
++#define BUTTON_SINGLE_CLICK (4U)
++#endif
++
++static QueueHandle_t s_queue;
++static volatile bool s_open;
++static char s_user[] = "trick_ui";
++
++static void ui_button_cb_(const poom_sbus_msg_t *msg, void *user)
++{
++    button_event_msg_t ev;
++    (void)user;
++    if((msg == NULL) || (msg->len < sizeof(ev)) || !s_open) return;
++    (void)memcpy(&ev, msg->data, sizeof(ev));
++    if(ev.event == BUTTON_SINGLE_CLICK) (void)xQueueSend(s_queue, &ev.button, 0);
++}
++
++static void ui_resume_menu_(void)
++{
++    const uint8_t token = 1U;
++    (void)poom_sbus_unsubscribe_cb("input/button", ui_button_cb_, s_user);
++    s_open = false;
++    (void)poom_sbus_publish(POOM_MENU_RESUME_TOPIC, &token, sizeof(token), 0);
++}
++
++void trick_ui_launch(void (*task)(void *), const char *name)
++{
++    if(s_open) return;
++    /* Kept for the life of the firmware so a late button callback never meets a freed queue. */
++    if(s_queue == NULL) s_queue = xQueueCreate(8U, sizeof(uint8_t));
++    if(s_queue != NULL)
++    {
++        (void)xQueueReset(s_queue);
++        s_open = true;
++        if(poom_sbus_subscribe_cb("input/button", ui_button_cb_, s_user) &&
++           (xTaskCreate(task, name, UI_STACK, NULL, UI_PRIO, NULL) == pdPASS))
++        {
++            return;
++        }
++    }
++    ui_resume_menu_();
++}
++
++uint8_t trick_ui_button(uint32_t wait_ms)
++{
++    uint8_t button;
++    return (xQueueReceive(s_queue, &button, pdMS_TO_TICKS(wait_ms)) == pdTRUE) ? button : TRICK_UI_NONE;
++}
++
++void trick_ui_leave(void)
++{
++    ui_resume_menu_();
++    vTaskDelete(NULL);
++}
++
++void trick_ui_finish(const char *title, const char *right, const char *ud, const char *a,
++                     const char *r, const char *b)
++{
++    poom_ui_frame_t frame;
++    poom_ui_frame_init(&frame);
++    poom_ui_frame_header(&frame, title);
++    frame.right = right;
++    poom_ui_frame_controls_ex(&frame, ud, a, r, b);
++    poom_ui_frame_finish(&frame);
++    poom_arduboy_display();
++}
++
++void trick_ui_message(const char *title, const char *line1, const char *line2)
++{
++    poom_arduboy_clear();
++    trick_ui_text((int16_t)((128 - poom_ui_text_width(line1)) / 2), 24, line1);
++    trick_ui_text((int16_t)((128 - poom_ui_text_width(line2)) / 2), 34, line2);
++    trick_ui_finish(title, NULL, NULL, NULL, NULL, "BACK");
++}
++
++void trick_ui_text(int16_t x, int16_t y, const char *text)
++{
++    poom_ui_text_draw(x, (int16_t)(y + TRICK_UI_LIFT), text, WHITE);
++}
++
++void trick_ui_text_clip(int16_t x, int16_t y, const char *text)
++{
++    char buf[24];
++    size_t n = strnlen(text, sizeof(buf) - 1U);
++    (void)memcpy(buf, text, n);
++    buf[n] = '\0';
++    while((n > 0U) && ((x + poom_ui_text_width(buf)) > 125)) buf[--n] = '\0';
++    trick_ui_text(x, y, buf);
++}
++
++void trick_ui_arrow(int16_t x, int16_t y, float deg, float len)
++{
++    const float a = deg * 3.14159265f / 180.0f;
++    const float s = sinf(a), c = cosf(a);
++    const float w = len * 0.45f;
++    y = (int16_t)(y + TRICK_UI_LIFT);
++    poom_arduboy_fill_triangle((int16_t)lroundf((float)x + (len * s)), (int16_t)lroundf((float)y - (len * c)),
++                               (int16_t)lroundf((float)x - (w * s) + (w * c)), (int16_t)lroundf((float)y + (w * c) + (w * s)),
++                               (int16_t)lroundf((float)x - (w * s) - (w * c)), (int16_t)lroundf((float)y + (w * c) - (w * s)),
++                               WHITE);
++}
++
++const char *trick_ui_side(float relative_deg)
++{
++    static const char *const names[8] = {"AHEAD", "AHEAD RIGHT", "RIGHT", "BACK RIGHT",
++                                         "BEHIND", "BACK LEFT", "LEFT", "AHEAD LEFT"};
++    return names[(uint32_t)((trick_wrap360(relative_deg) / 45.0f) + 0.5f) % 8U];
++}
+diff --git a/applications/poom_app_pack/src/trick_wifi.c b/applications/poom_app_pack/src/trick_wifi.c
+new file mode 100644
+index 0000000..c2a6931
+--- /dev/null
++++ b/applications/poom_app_pack/src/trick_wifi.c
+@@ -0,0 +1,78 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++#include "trick_wifi.h"
++
++#include <stdint.h>
++#include <string.h>
++
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++#include "poom_wifi_ctrl.h"
++
++#define SCAN_ACTIVE_MIN_MS (40U)
++#define SCAN_ACTIVE_MAX_MS (80U)
++#define SCAN_PASSIVE_MS    (110U) /* longer than one beacon interval, for radar-protected channels */
++
++static const uint8_t s_channels[] = {
++    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
++    36, 40, 44, 48, 52, 56, 60, 64,
++    100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144,
++    149, 153, 157, 161, 165,
++};
++#define CHANNEL_COUNT (sizeof(s_channels))
++
++static bool s_refused[CHANNEL_COUNT]; /* not allowed by the current regulatory domain */
++static uint8_t s_next;
++
++bool trick_wifi_start(void)
++{
++    (void)memset(s_refused, 0, sizeof(s_refused));
++    s_next = 0U;
++    if(poom_wifi_ctrl_init_sta() != ESP_OK)
++    {
++        (void)poom_wifi_ctrl_deinit();
++        return false;
++    }
++    (void)poom_wifi_ctrl_sta_disconnect();
++    (void)esp_wifi_set_ps(WIFI_PS_NONE);
++    return true;
++}
++
++void trick_wifi_stop(void)
++{
++    (void)poom_wifi_ctrl_deinit();
++}
++
++void trick_wifi_scan_next(trick_wifi_ap_cb_t cb)
++{
++    wifi_scan_config_t cfg;
++    wifi_ap_record_t ap;
++    uint16_t found = 0U;
++    esp_err_t err;
++
++    for(uint8_t tries = 0U; s_refused[s_next] && (tries < CHANNEL_COUNT); ++tries)
++    {
++        s_next = (uint8_t)((s_next + 1U) % CHANNEL_COUNT);
++    }
++    const uint8_t index = s_next;
++    s_next = (uint8_t)((s_next + 1U) % CHANNEL_COUNT);
++
++    (void)memset(&cfg, 0, sizeof(cfg));
++    cfg.channel = s_channels[index];
++    cfg.show_hidden = true;
++    cfg.scan_type = WIFI_SCAN_TYPE_ACTIVE;
++    cfg.scan_time.active.min = SCAN_ACTIVE_MIN_MS;
++    cfg.scan_time.active.max = SCAN_ACTIVE_MAX_MS;
++    cfg.scan_time.passive = SCAN_PASSIVE_MS;
++    err = esp_wifi_scan_start(&cfg, true);
++    if(err != ESP_OK)
++    {
++        if(err == ESP_ERR_INVALID_ARG) s_refused[index] = true;
++        vTaskDelay(pdMS_TO_TICKS(20U));
++        return;
++    }
++    if(esp_wifi_scan_get_ap_num(&found) != ESP_OK) found = 0U;
++    while((found-- > 0U) && (esp_wifi_scan_get_ap_record(&ap) == ESP_OK)) cb(&ap);
++    (void)esp_wifi_clear_ap_list();
++}
+diff --git a/applications/poom_imu_stream/include/poom_imu_stream.h b/applications/poom_imu_stream/include/poom_imu_stream.h
+index 900ccbe..34cb9a6 100644
+--- a/applications/poom_imu_stream/include/poom_imu_stream.h
++++ b/applications/poom_imu_stream/include/poom_imu_stream.h
+@@ -5,6 +5,7 @@
+ #define POOM_IMU_STREAM_H
+ 
+ #include <stdbool.h>
++#include <stdint.h>
+ 
+ /**
+  * @file poom_imu_stream.h
+@@ -49,4 +50,11 @@ bool poom_imu_stream_init_gestures(void);
+  */
+ bool poom_imu_stream_read_data(poom_imu_data_t* out);
+ 
++/** Starts the sensor's built-in step counter from zero. Call after an init function, which turns
++ * it off again. */
++bool poom_imu_stream_steps_start(void);
++
++/** Reads the built-in step counter. */
++bool poom_imu_stream_steps_read(uint16_t* out);
++
+ #endif /* POOM_IMU_STREAM_H */
+diff --git a/applications/poom_imu_stream/poom_imu_stream.c b/applications/poom_imu_stream/poom_imu_stream.c
+index 4ddaf0a..3e2e1a9 100644
+--- a/applications/poom_imu_stream/poom_imu_stream.c
++++ b/applications/poom_imu_stream/poom_imu_stream.c
+@@ -361,3 +361,24 @@ bool poom_imu_stream_read_data(poom_imu_data_t* out)
+ 
+     return has_new_data;
+ }
++
++bool poom_imu_stream_steps_start(void)
++{
++    /* Report after 3 regular steps instead of the default 6, so short walks count. */
++    return lsm6ds3tr_c_pedo_debounce_steps_set(&s_dev_ctx, 3U) == 0 &&
++           lsm6ds3tr_c_pedo_sens_set(&s_dev_ctx, PROPERTY_ENABLE) == 0 &&
++           lsm6ds3tr_c_pedo_step_reset_set(&s_dev_ctx, PROPERTY_ENABLE) == 0 &&
++           lsm6ds3tr_c_pedo_step_reset_set(&s_dev_ctx, PROPERTY_DISABLE) == 0;
++}
++
++bool poom_imu_stream_steps_read(uint16_t* out)
++{
++    uint8_t raw[2] = {0};
++
++    if((out == NULL) ||
++       (lsm6ds3tr_c_read_reg(&s_dev_ctx, LSM6DS3TR_C_STEP_COUNTER_L, raw, 2) != 0))
++        return false;
++
++    *out = (uint16_t)(raw[0] | ((uint16_t)raw[1] << 8));
++    return true;
++}
+diff --git a/applications/poom_menu/include/poom_menu_icons/the_trick_title.h b/applications/poom_menu/include/poom_menu_icons/the_trick_title.h
+new file mode 100644
+index 0000000..dd28aed
+--- /dev/null
++++ b/applications/poom_menu/include/poom_menu_icons/the_trick_title.h
+@@ -0,0 +1,32 @@
++#pragma once
++#include <stdint.h>
++
++namespace MenuIcons {
++  const uint8_t PROGMEM TheTrickTitle[] = {
++    63, 47,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3e, 0x3e, 0x3e, 0x3e, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe,
++    0xfe, 0xfe, 0x3e, 0x3e, 0x3e, 0x3e, 0x00, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfc, 0xc0, 0xc0,
++    0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0x00, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xde,
++    0xde, 0xde, 0xde, 0xde, 0xde, 0xde, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f,
++    0x1f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x01, 0x01, 0x1f,
++    0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x00, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1c, 0x1c,
++    0x1c, 0x1c, 0x1c, 0x1c, 0x1c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x0c, 0x0f, 0xef, 0xff, 0xff, 0x3f, 0x0f, 0x07, 0x07, 0x03, 0x06, 0x80, 0xf0, 0xfe, 0xfe, 0xce,
++    0xc6, 0xe6, 0xf6, 0x7e, 0x3e, 0x1e, 0x00, 0x80, 0xf0, 0xfe, 0xff, 0xff, 0x1f, 0x03, 0xc0, 0xf8,
++    0xfc, 0xfc, 0x1e, 0x0e, 0x0e, 0x3e, 0x3e, 0x1c, 0x00, 0x00, 0x80, 0xf0, 0xfc, 0xfe, 0xfe, 0xe6,
++    0xf0, 0xf8, 0x3c, 0x1e, 0x0e, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1c,
++    0x1f, 0x0f, 0x0f, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1c, 0x1f, 0x1f, 0x03, 0x03, 0x1f, 0x1f,
++    0x1f, 0x1c, 0x00, 0x00, 0x00, 0x1c, 0x1f, 0x1f, 0x1f, 0x07, 0x00, 0x00, 0x00, 0x0f, 0x1f, 0x3f,
++    0x3c, 0x38, 0x38, 0x3c, 0x1e, 0x1e, 0x04, 0x00, 0x38, 0x3f, 0x3f, 0x1f, 0x03, 0x01, 0x07, 0x1f,
++    0x3f, 0x3e, 0x38, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++  };
++}
+diff --git a/applications/poom_menu/include/poom_menu_icons/trick_icon.h b/applications/poom_menu/include/poom_menu_icons/trick_icon.h
+new file mode 100644
+index 0000000..d83e3da
+--- /dev/null
++++ b/applications/poom_menu/include/poom_menu_icons/trick_icon.h
+@@ -0,0 +1,40 @@
++#pragma once
++#include <stdint.h>
++
++namespace MenuIcons {
++  const uint8_t PROGMEM Trick[] = {
++    64, 62,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1e,
++    0xe2, 0x02, 0x02, 0x02, 0x02, 0x82, 0xc2, 0xc2, 0xc2, 0xc2, 0xe2, 0xe2, 0x82, 0x02, 0x2a, 0x02,
++    0x52, 0x01, 0xa9, 0x01, 0x51, 0xa9, 0x51, 0xa9, 0x51, 0xa9, 0x51, 0xa9, 0x51, 0xa9, 0x51, 0x09,
++    0x01, 0xf9, 0x07, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x01, 0x01, 0x07, 0x01, 0x01, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x1f, 0xe0, 0x00, 0x00, 0x00, 0x01, 0x1f, 0xef, 0xe7, 0xc1, 0x80, 0xc1, 0xf7, 0xf8, 0x80, 0x00,
++    0x55, 0x00, 0xaa, 0x00, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0x0a, 0x01, 0x80,
++    0x7e, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x10, 0x7c, 0x10, 0x10, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x40, 0x40, 0x40, 0x40, 0x20, 0x20, 0x20,
++    0x20, 0x2f, 0xff, 0xbf, 0xbf, 0xbf, 0xbe, 0xb1, 0xb7, 0xb7, 0xbb, 0xbb, 0xbb, 0xbb, 0xbd, 0xbc,
++    0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xbf, 0xff, 0x3f,
++    0x20, 0x20, 0x20, 0x40, 0x40, 0x40, 0x40, 0x80, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x80, 0x00, 0x02, 0x05, 0x08, 0x08, 0x10, 0x10, 0x10, 0x10, 0x20, 0x20, 0x20,
++    0x20, 0x20, 0x20, 0x20, 0x20, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40,
++    0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x20, 0x20, 0x20, 0x20, 0x20,
++    0x20, 0x20, 0x20, 0x10, 0x10, 0x10, 0x10, 0x08, 0x08, 0x05, 0x02, 0x00, 0x00, 0x40, 0x00, 0x00,
++    0x00, 0x02, 0x02, 0x0f, 0x02, 0x02, 0x00, 0x00, 0x30, 0xe0, 0xa0, 0x40, 0x80, 0x80, 0x00, 0xc0,
++    0xc0, 0x80, 0x00, 0x07, 0x3e, 0x3e, 0x3e, 0x04, 0x04, 0x78, 0x38, 0x08, 0x00, 0x80, 0xc0, 0xe0,
++    0xc0, 0x80, 0x00, 0x00, 0x08, 0x38, 0x78, 0x04, 0x04, 0x3e, 0x3e, 0x3e, 0x07, 0x80, 0x80, 0xc0,
++    0xc0, 0x00, 0x80, 0x80, 0x40, 0x20, 0xe0, 0x30, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x0e, 0xb0, 0xd5, 0x00, 0xa9, 0x0f,
++    0x7f, 0x7f, 0xff, 0xff, 0xfe, 0xfc, 0xfe, 0xce, 0x8e, 0x9f, 0x3f, 0x3f, 0x3f, 0x7f, 0x7f, 0x7f,
++    0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x3e, 0x3e, 0x3e, 0x9c, 0x8e, 0xc2, 0xed, 0xfe, 0xff, 0x3f,
++    0x5f, 0x01, 0xaa, 0xc0, 0xb5, 0x0e, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x80, 0x70, 0x0c, 0x84, 0x52, 0xa2, 0x51, 0xa9, 0x51, 0xa8, 0x55, 0xae, 0x72, 0xa0,
++    0x45, 0xc0, 0x4b, 0x81, 0x97, 0x87, 0xaf, 0x0f, 0x1f, 0x6f, 0x8f, 0x0f, 0x0f, 0x0e, 0x0e, 0x0e,
++    0x0e, 0x0e, 0x0e, 0x0e, 0x0e, 0x8e, 0x6f, 0x1f, 0x4f, 0x87, 0xaf, 0x83, 0x95, 0x41, 0xca, 0x40,
++    0xa5, 0x70, 0xae, 0x55, 0xa8, 0x51, 0xa9, 0x51, 0xa2, 0x52, 0x84, 0x0c, 0x70, 0x80, 0x00, 0x00,
++    0x00, 0x38, 0x07, 0x08, 0x14, 0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x0a,
++    0x15, 0x0a, 0x15, 0x0a, 0x10, 0x00, 0x00, 0x01, 0x01, 0x01, 0x03, 0x02, 0x00, 0x00, 0x00, 0x00,
++    0x00, 0x00, 0x00, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x08, 0x15, 0x0a, 0x15,
++    0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x0a, 0x15, 0x08, 0x17, 0x38, 0x00,
++  };
++}
+diff --git a/applications/poom_menu/src/poom_menu.c b/applications/poom_menu/src/poom_menu.c
+index c477e72..b9c3aa5 100644
+--- a/applications/poom_menu/src/poom_menu.c
++++ b/applications/poom_menu/src/poom_menu.c
+@@ -60,6 +60,7 @@
+ #include "menu_nfc.h"
+ #include "menu_picopass.h"
+ #include "menu_poom_boot_policy.h"
++#include "menu_beast_sdr.h"
+ #include "menu_poom_game_store.h"
+ #include "menu_nfc_tuning.h"
+ #include "menu_plot.h"
+@@ -84,6 +85,7 @@
+ #include "menu_sniffer_device.h"
+ #include "menu_ssid_spam.h"
+ #include "menu_tone.h"
++#include "menu_trick.h"
+ #include "menu_tv_off.h"
+ #include "menu_ir_identify.h"
+ #include "menu_remote_suite.h"
+@@ -172,8 +174,12 @@ static volatile poom_menu_screen_t s_screen = POOM_MENU_SCREEN_MAIN;
+ 
+ static volatile uint8_t s_arrow_tick = 0;
+ static volatile uint8_t s_mode_index = 0;
+-/** Index of THE GAMER in the main menu (see poom_menu_icons.cpp). */
++/** Main menu indices (see poom_menu_icons.cpp). */
+ #define POOM_MENU_MODE_GAMER 2U
++#define POOM_MENU_MODE_TRICK 4U
++#define POOM_MENU_MODE_SETTINGS 5U
++/** MOVE MENU offers every category before SETTINGS. */
++#define POOM_MENU_REORDER_COUNT POOM_MENU_MODE_SETTINGS
+ static volatile uint8_t s_flash_timer = 0;
+ 
+ static volatile uint8_t s_sub_mode = 0;
+@@ -1117,6 +1123,38 @@ static void action_scanner_core_(void)
+     menu_scanner_core_show();
+ }
+ 
++/** THE TRICK > ESP SDR: reboots into the ESP-SDR image kept in ota_1. */
++static void action_esp_sdr_(void)
++{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
++    menu_beast_sdr_show();
++}
++
++/** Draws a map of the Wi-Fi networks around a walk. */
++static void action_trick_map_(void)
++{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
++    menu_trick_map_show();
++}
++
++/** Shows distance and direction of nearby devices and alerts on known addresses. */
++static void action_trick_radar_(void)
++{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
++    menu_trick_radar_show();
++}
++
++/** Lists the addresses the radar remembers. */
++static void action_trick_seen_(void)
++{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
++    menu_trick_seen_show();
++}
++
+ /** Opens the live Wi-Fi channel spectrum instrument. */
+ static void action_spectrum_(void)
+ {
+@@ -1367,6 +1405,13 @@ static const poom_menu_item_t s_apps_maker[] = {
+     {"EDGE AI", action_edge_ai_},
+ };
+ 
++static const poom_menu_item_t s_apps_trick[] = {
++    {"ESP SDR", action_esp_sdr_},
++    {"WIFI MAP", action_trick_map_},
++    {"RADAR", action_trick_radar_},
++    {"SEEN BEFORE", action_trick_seen_},
++};
++
+ static const poom_menu_item_t s_apps_settings[] = {
+     {s_btn_sound_label, action_btn_sound_toggle_},
+     {"DFU", action_dfu_},
+@@ -1390,16 +1435,17 @@ static const poom_menu_submenu_t s_submenus[] = {
+     {.header = "THE ZEN", .items = s_apps_zen, .count = (uint8_t)(sizeof(s_apps_zen) / sizeof(s_apps_zen[0]))},
+     {.header = "THE GAMER", .items = s_apps_gamer, .count = (uint8_t)(sizeof(s_apps_gamer) / sizeof(s_apps_gamer[0]))},
+     {.header = "THE MAKER", .items = s_apps_maker, .count = (uint8_t)(sizeof(s_apps_maker) / sizeof(s_apps_maker[0]))},
++    {.header = "THE TRICK", .items = s_apps_trick, .count = (uint8_t)(sizeof(s_apps_trick) / sizeof(s_apps_trick[0]))},
+     {.header = "SETTINGS", .items = s_apps_settings, .count = (uint8_t)(sizeof(s_apps_settings) / sizeof(s_apps_settings[0]))},
+ };
+ 
+ /* Persist independent permutations, never application data or targets. */
+ #define MENU_MAX_ITEMS 48
+-#define MENU_ORDER_MODES 5
++#define MENU_ORDER_MODES 6
+ static uint8_t s_order[MENU_ORDER_MODES][MENU_MAX_ITEMS];
+ static bool s_reordering = false;
+ static uint8_t s_original[MENU_MAX_ITEMS];
+-static const char *s_order_keys[MENU_ORDER_MODES] = {"beast", "zen", "gamer", "maker", "settings"};
++static const char *s_order_keys[MENU_ORDER_MODES] = {"beast", "zen", "gamer", "maker", "trick", "settings"};
+ 
+ static void menu_order_defaults_(uint8_t mode)
+ {
+@@ -1761,12 +1807,16 @@ static void render_sleep_time_(void)
+ 
+ static void render_reorder_picker_(void)
+ {
+-    static const char *const categories[4] = {"THE BEAST", "THE ZEN", "THE GAMER", "THE MAKER"};
++    static const char *const categories[POOM_MENU_REORDER_COUNT] = {"THE BEAST", "THE ZEN", "THE GAMER",
++                                                                    "THE MAKER", "THE TRICK"};
++    const uint8_t top = (s_reorder_pick < POOM_MENU_SUB_VISIBLE_ROWS)
++                            ? 0U : (uint8_t)(s_reorder_pick - POOM_MENU_SUB_VISIBLE_ROWS + 1U);
+     poom_arduboy_clear();
+     draw_header_("MOVE MENU");
+-    for (uint8_t i = 0; i < 4; ++i)
++    for (uint8_t row = 0; row < POOM_MENU_SUB_VISIBLE_ROWS; ++row)
+     {
+-        const int16_t y = (int16_t)(POOM_MENU_SUB_LIST_Y0 + i * POOM_MENU_SUB_ROW_STEP);
++        const uint8_t i = (uint8_t)(top + row);
++        const int16_t y = (int16_t)(POOM_MENU_SUB_LIST_Y0 + row * POOM_MENU_SUB_ROW_STEP);
+         const bool selected = (i == s_reorder_pick);
+         if (selected) poom_arduboy_fill_rect(0, (int16_t)(y - 1), 128, POOM_MENU_SUB_HILITE_H, WHITE);
+         draw_text_(2, y, categories[i], selected ? BLACK : WHITE, selected ? WHITE : BLACK);
+@@ -1978,8 +2028,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+     if (s_screen == POOM_MENU_SCREEN_REORDER_PICK)
+     {
+         if (ev.button == BUTTON_B) { s_screen = POOM_MENU_SCREEN_SUBMENU; return; }
+-        if (ev.button == BUTTON_UP) s_reorder_pick = (uint8_t)((s_reorder_pick + 3U) % 4U);
+-        else if (ev.button == BUTTON_DOWN) s_reorder_pick = (uint8_t)((s_reorder_pick + 1U) % 4U);
++        if (ev.button == BUTTON_UP) s_reorder_pick = (uint8_t)((s_reorder_pick + POOM_MENU_REORDER_COUNT - 1U) % POOM_MENU_REORDER_COUNT);
++        else if (ev.button == BUTTON_DOWN) s_reorder_pick = (uint8_t)((s_reorder_pick + 1U) % POOM_MENU_REORDER_COUNT);
+         else if (ev.button == BUTTON_A)
+         {
+             s_sub_mode = s_reorder_pick;
+@@ -2025,11 +2075,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+             s_reordering = false;
+             if (s_reorder_from_settings) {
+                 s_reorder_from_settings = false;
+-                s_sub_mode = 4;
++                s_sub_mode = POOM_MENU_MODE_SETTINGS;
+                 s_sub_selected = 0;
+-                for (uint8_t pos = 0; pos < s_submenus[4].count; ++pos)
++                for (uint8_t pos = 0; pos < s_submenus[POOM_MENU_MODE_SETTINGS].count; ++pos)
+                 {
+-                    if (menu_order_index_(4, pos) == 3U) { s_sub_selected = pos; break; }
++                    if (menu_order_index_(POOM_MENU_MODE_SETTINGS, pos) == 3U) { s_sub_selected = pos; break; }
+                 }
+                 s_sub_scroll = 0;
+             }
+@@ -2061,11 +2111,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+             s_reordering = false;
+             if (s_reorder_from_settings) {
+                 s_reorder_from_settings = false;
+-                s_sub_mode = 4;
++                s_sub_mode = POOM_MENU_MODE_SETTINGS;
+                 s_sub_selected = 0;
+-                for (uint8_t pos = 0; pos < s_submenus[4].count; ++pos)
++                for (uint8_t pos = 0; pos < s_submenus[POOM_MENU_MODE_SETTINGS].count; ++pos)
+                 {
+-                    if (menu_order_index_(4, pos) == 3U) { s_sub_selected = pos; break; }
++                    if (menu_order_index_(POOM_MENU_MODE_SETTINGS, pos) == 3U) { s_sub_selected = pos; break; }
+                 }
+                 s_sub_scroll = 0;
+             }
+@@ -2168,6 +2218,12 @@ void app_poom_menu_principal(void)
+         s_mode_index = POOM_MENU_MODE_GAMER;
+         enter_submenu_();
+     }
++    /* Leaving THE TRICK > ESP SDR lands back in THE TRICK. */
++    else if (poom_boot_policy_returned_from_sdr())
++    {
++        s_mode_index = POOM_MENU_MODE_TRICK;
++        enter_submenu_();
++    }
+ 
+     (void)xTaskCreate(menu_task_, "poom_menu", 4096, NULL, 5, &s_menu_task);
+ 
+diff --git a/applications/poom_menu/src/poom_menu_icons.cpp b/applications/poom_menu/src/poom_menu_icons.cpp
+index a4c701e..e285f9a 100644
+--- a/applications/poom_menu/src/poom_menu_icons.cpp
++++ b/applications/poom_menu/src/poom_menu_icons.cpp
+@@ -15,15 +15,17 @@
+ #include "poom_menu_icons/the_beast_title.h"
+ #include "poom_menu_icons/the_gamer_title.h"
+ #include "poom_menu_icons/the_maker_title.h"
++#include "poom_menu_icons/the_trick_title.h"
+ #include "poom_menu_icons/the_zen_title.h"
+ #include "poom_menu_icons/settings_title.h"
++#include "poom_menu_icons/trick_icon.h"
+ #include "poom_menu_icons/zen_icon.h"
+ 
+ extern "C" {
+ 
+ uint8_t poom_menu_mode_count(void)
+ {
+-    return 5;
++    return 6;
+ }
+ 
+ const uint8_t *poom_menu_mode_icon(uint8_t idx)
+@@ -38,6 +40,8 @@ const uint8_t *poom_menu_mode_icon(uint8_t idx)
+         return MenuIcons::Gamer;
+     case 3:
+         return MenuIcons::Maker;
++    case 4:
++        return MenuIcons::Trick;
+     default:
+         return MenuIcons::Settings;
+     }
+@@ -55,6 +59,8 @@ const uint8_t *poom_menu_mode_title(uint8_t idx)
+         return MenuIcons::TheGamerTitle;
+     case 3:
+         return MenuIcons::TheMakerTitle;
++    case 4:
++        return MenuIcons::TheTrickTitle;
+     default:
+         return MenuIcons::SettingsTitle;
+     }
+diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
+new file mode 100644
+index 0000000..48b9d35
+--- /dev/null
++++ b/docs/THE_TRICK.md
+@@ -0,0 +1,62 @@
++# THE TRICK
++
++ESP SDR has its own page: [TRICK_ESP_SDR.md](TRICK_ESP_SDR.md).
++
++RADAR and WIFI MAP only receive and scan. They have no compass or GPS, so
++directions are relative to you, and distances are estimates from signal
++strength. Walls, bodies and transmit power can change a distance by a factor of
++two or more.
++
++## RADAR
++
++1. Open RADAR and hold still for a second while the motion sensor settles.
++2. Hold the POOM in front of you and turn around once, slowly (20 to 30
++   seconds). Your body blocks signals from behind, so each signal peaks when you
++   face its source.
++3. Dots show devices whose direction is known: up is the way you face, further
++   out is further away. The selected device is the larger, blinking one. Until
++   its direction is known it is a dotted ring at its estimated distance.
++
++| Button | Action |
++| --- | --- |
++| UP / DOWN | Next stronger / weaker device |
++| LEFT / RIGHT | Switch between Wi-Fi and Bluetooth LE |
++| A | Lock on the selected device; a locked access point updates about ten times a second |
++| B | Unlock, or leave |
++
++Lock on a device before turning for the best direction. "NO CLEAR DIRECTION"
++means the signal did not change enough during the turn, which is common indoors
++where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
++devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
++
++## Seen-before alert
++
++With an SD card in, RADAR remembers every address it hears. When one was already
++heard on an earlier visit it beeps twice and shows SEEN BEFORE!. A visit is one
++use of RADAR; reopening it within ten minutes continues the same visit.
++
++- Phones and many other devices change their Bluetooth address every few
++  minutes. RADAR marks these CHANGING ADDRESS and does not remember them.
++- SEEN BEFORE lists what is remembered with the number of visits. A mutes a
++  device, such as your own router, and RIGHT clears the list.
++- Up to 4096 addresses are kept in `/trick/seen.bin`; then the oldest go first.
++
++## WIFI MAP
++
++1. Hold still for a moment, then walk with the POOM pointing where you walk.
++2. The line is your path and the arrow is you. Spots where the selected access
++   point was heard more strongly are drawn larger, and a circle marks its
++   estimated position once you have walked past enough of it.
++3. A saves the map to `/trick/map_001.csv` (then 002 and so on). Leaving saves
++   unsaved walks of 5 points or more.
++
++The path is counted steps of 0.7 m plus turns, so it drifts on long walks. An
++access point is always placed within the area you walked: walk around it, not
++only past one side.
++
++UP / DOWN pick another access point.
++
++## Tests
++
++The direction, distance and address-memory logic has no hardware dependencies:
++see `tests/host/test_trick_core.c` for the command that runs its tests.
+diff --git a/docs/TRICK_ESP_SDR.md b/docs/TRICK_ESP_SDR.md
+new file mode 100644
+index 0000000..cccb6d1
+--- /dev/null
++++ b/docs/TRICK_ESP_SDR.md
+@@ -0,0 +1,44 @@
++# THE TRICK > ESP SDR
++
++`ESP SDR` is the first entry under THE TRICK. It starts
++[ESP-SDR](https://github.com/ESPARGOS/esp-sdr), which turns the ESP32-C5 radio
++into a receive-only SDR that streams to a computer over USB.
++
++## Why it is a separate image
++
++ESP-SDR patches the Wi-Fi PHY library at link time (`--wrap` of
++`phy_chip_set_chan_ana` and the RX DC calibration hook), enables the PHY
++certification/debug libraries, reserves the SRAM bank at `0x40820000` for the
++RF capture, and runs without power management. Linking that into POOM would
++change how every Wi-Fi and BLE tool in POOM uses the radio, so ESP-SDR keeps its
++own image and POOM's image is unchanged apart from the launcher entry.
++
++## How it works
++
++- The ESP-SDR image (`esp_sdr.bin`, project name `esp_sdr`) lives in `ota_1`,
++  the slot GAME SLOT uses. The partition table is unchanged.
++- `ESP SDR` asks for confirmation, then selects `ota_1`, starts the LP-core
++  exit watcher and reboots. The existing bootloader hook makes the boot
++  one-shot, so any reset or power cycle returns to POOM.
++- In ESP-SDR, holding **B** for 1 s returns to POOM. **LEFT + A + B** for 2 s
++  (the games' exit combo) also works.
++- After an ESP SDR session POOM reopens THE TRICK.
++- `poom_boot_policy` never reports the ESP-SDR image as a game.
++- If a game replaced ESP-SDR in `ota_1`, `ESP SDR` offers to reinstall it from
++  `/sdcard/apps/ESP_SDR.bin`.
++
++## Building the ESP-SDR image for POOM
++
++ESP-SDR pins its own ESP-IDF commit (see its `firmware-targets.json`). In the
++ESP-SDR checkout with the POOM changes:
++
++```sh
++idf.py -B build-poom -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-poom/sdkconfig \
++  "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32c5;sdkconfig.defaults.esp32c5-poom" build
++```
++
++Flash `build-poom/esp_sdr.bin` at `0x440000` (`ota_1`).
++
++`sdkconfig.esp32c5.release` recreates the release overlay that
++`tools/build_c5.ps1` and `docs/BUILD_C5.md` refer to (size optimization, DIO
++80 MHz, 8 MB).
+diff --git a/modules/poom_boot_policy/include/poom_boot_policy.h b/modules/poom_boot_policy/include/poom_boot_policy.h
+index 9e13296..5834855 100644
+--- a/modules/poom_boot_policy/include/poom_boot_policy.h
++++ b/modules/poom_boot_policy/include/poom_boot_policy.h
+@@ -179,6 +179,33 @@ esp_err_t poom_boot_policy_boot_game(void);
+  */
+ esp_err_t poom_return_to_base(void);
+ 
++/**
++ * @brief Tells whether this boot follows a session in THE TRICK > ESP SDR.
++ *
++ * @details Valid after `poom_boot_policy_apply_startup_policy()`. The UI uses it to reopen
++ *          THE TRICK instead of the main screen.
++ */
++bool poom_boot_policy_returned_from_sdr(void);
++
++/**
++ * @brief Reports whether `ota_1` currently holds the ESP-SDR image (project name `esp_sdr`).
++ *
++ * @details The ESP-SDR image shares `ota_1` with external games. It is never reported as a game.
++ */
++bool poom_boot_policy_sdr_present(void);
++
++/**
++ * @brief Configures the next boot to run ESP-SDR from `ota_1` (THE TRICK > ESP SDR).
++ *
++ * @details Starts the LP-core exit watcher and marks the next POOM boot to reopen THE TRICK.
++ *          The bootloader hook makes the ESP-SDR boot one-shot, so any reset returns to POOM.
++ *          The caller restarts the chip.
++ *
++ * @return `ESP_OK` if `ota_1` was selected for the next boot.
++ * @return `ESP_ERR_NOT_FOUND` if `ota_1` does not hold the ESP-SDR image.
++ */
++esp_err_t poom_boot_policy_boot_sdr(void);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/modules/poom_boot_policy/poom_boot_policy.c b/modules/poom_boot_policy/poom_boot_policy.c
+index 7ffe34f..f9c593a 100644
+--- a/modules/poom_boot_policy/poom_boot_policy.c
++++ b/modules/poom_boot_policy/poom_boot_policy.c
+@@ -36,6 +36,9 @@
+ #define POOM_BOOT_POLICY_KEY_GAME_ID "game_id"
+ #define POOM_BOOT_POLICY_KEY_GAME_VER "game_ver"
+ #define POOM_BOOT_POLICY_APPS_DIR    "/sdcard/apps"
++/* THE TRICK > ESP SDR: ESP-SDR image that can sit in ota_1 instead of a game. */
++#define POOM_BOOT_POLICY_SDR_PROJECT  "esp_sdr"
++#define POOM_BOOT_POLICY_KEY_RET_BEAST "ret_beast"
+ #define POOM_BOOT_POLICY_BUFFER_SIZE (4096U)
+ 
+ #define POOM_BOOT_POLICY_PRINTF_W(fmt, ...) \
+@@ -51,10 +54,13 @@ static bool s_game_present = false;
+ static bool s_game_present_known = false;
+ /** True when this boot follows a game exit through the exit combo. */
+ static bool s_returned_from_game = false;
++/** True when this boot follows a session in THE TRICK > ESP SDR. */
++static bool s_returned_from_sdr = false;
+ 
+ static const esp_partition_t* poom_boot_policy_find_partition_(esp_partition_subtype_t subtype);
+ static esp_err_t poom_boot_policy_set_boot_partition_(esp_partition_subtype_t subtype);
+ static bool poom_boot_policy_partition_has_valid_app_(const esp_partition_t* partition);
++static bool poom_boot_policy_partition_has_sdr_(const esp_partition_t* partition);
+ static esp_err_t poom_boot_policy_apply_effective_boot_(void);
+ static esp_err_t poom_boot_policy_refresh_game_present_(void);
+ static bool poom_boot_policy_rescue_button_pressed_(void);
+@@ -114,6 +120,30 @@ static bool poom_boot_policy_partition_has_valid_app_(const esp_partition_t* par
+     return (esp_ota_get_partition_description(partition, &app_desc) == ESP_OK);
+ }
+ 
++/**
++ * @brief Checks whether a partition holds the ESP-SDR image used by THE TRICK > ESP SDR.
++ *
++ * @param[in] partition Partition to inspect.
++ *
++ * @return `true` if the partition holds a valid app whose project name is `esp_sdr`.
++ */
++static bool poom_boot_policy_partition_has_sdr_(const esp_partition_t* partition)
++{
++    esp_app_desc_t app_desc;
++
++    if(partition == NULL)
++    {
++        return false;
++    }
++
++    if(esp_ota_get_partition_description(partition, &app_desc) != ESP_OK)
++    {
++        return false;
++    }
++
++    return (strncmp(app_desc.project_name, POOM_BOOT_POLICY_SDR_PROJECT, sizeof(app_desc.project_name)) == 0);
++}
++
+ /**
+  * @brief Applies the effective boot target used by the current policy.
+  *
+@@ -135,7 +165,9 @@ static esp_err_t poom_boot_policy_refresh_game_present_(void)
+ {
+     uint32_t stored_value = 0U;
+     const esp_partition_t* ota_1 = poom_boot_policy_find_partition_(ESP_PARTITION_SUBTYPE_APP_OTA_1);
+-    const bool actual = poom_boot_policy_partition_has_valid_app_(ota_1);
++    /* The ESP-SDR image shares ota_1 with games but is not a game. */
++    const bool actual = poom_boot_policy_partition_has_valid_app_(ota_1) &&
++                        !poom_boot_policy_partition_has_sdr_(ota_1);
+     const esp_err_t read_err = poom_secrets_get_u32(POOM_BOOT_POLICY_KEY_GAME, &stored_value);
+ 
+     s_game_present = actual;
+@@ -248,6 +280,18 @@ esp_err_t poom_boot_policy_apply_startup_policy(void)
+         return err;
+     }
+ 
++    {
++        uint32_t ret_beast = 0U;
++
++        if((poom_secrets_get_u32(POOM_BOOT_POLICY_KEY_RET_BEAST, &ret_beast) == ESP_OK) && (ret_beast != 0U))
++        {
++            /* Back from ESP SDR (exit combo, B hold, reset or power cycle): reopen THE TRICK. */
++            s_returned_from_sdr = true;
++            s_returned_from_game = false;
++            (void)poom_secrets_erase_key(POOM_BOOT_POLICY_KEY_RET_BEAST);
++        }
++    }
++
+     if(poom_boot_policy_rescue_button_pressed_())
+     {
+         POOM_BOOT_POLICY_PRINTF_I("Rescue button held at boot; forcing POOM");
+@@ -693,3 +737,55 @@ esp_err_t poom_return_to_base(void)
+     esp_restart();
+     return ESP_OK;
+ }
++
++/**
++ * @copydoc poom_boot_policy_returned_from_sdr
++ */
++bool poom_boot_policy_returned_from_sdr(void)
++{
++    return s_returned_from_sdr;
++}
++
++/**
++ * @copydoc poom_boot_policy_sdr_present
++ */
++bool poom_boot_policy_sdr_present(void)
++{
++    return poom_boot_policy_partition_has_sdr_(poom_boot_policy_find_partition_(ESP_PARTITION_SUBTYPE_APP_OTA_1));
++}
++
++/**
++ * @copydoc poom_boot_policy_boot_sdr
++ */
++esp_err_t poom_boot_policy_boot_sdr(void)
++{
++    esp_err_t err = poom_boot_policy_init();
++
++    if(err != ESP_OK)
++    {
++        return err;
++    }
++
++    if(!poom_boot_policy_sdr_present())
++    {
++        return ESP_ERR_NOT_FOUND;
++    }
++
++    err = poom_boot_policy_set_boot_partition_(ESP_PARTITION_SUBTYPE_APP_OTA_1);
++    if(err != ESP_OK)
++    {
++        return err;
++    }
++
++    /* The next POOM boot reopens THE TRICK, however the SDR session ends. */
++    (void)poom_secrets_set_u32(POOM_BOOT_POLICY_KEY_RET_BEAST, 1U);
++
++    /* LEFT + A + B for 2 s returns to POOM, exactly as in games. */
++    err = poom_lp_exit_watcher_start();
++    if(err != ESP_OK)
++    {
++        POOM_BOOT_POLICY_PRINTF_W("exit watcher not started: %s", esp_err_to_name(err));
++    }
++
++    return ESP_OK;
++}
+diff --git a/sdkconfig.esp32c5.release b/sdkconfig.esp32c5.release
+new file mode 100644
+index 0000000..eedb130
+--- /dev/null
++++ b/sdkconfig.esp32c5.release
+@@ -0,0 +1,5 @@
++# Release overlay (not tracked upstream; recreated from docs/BUILD_C5.md)
++CONFIG_COMPILER_OPTIMIZATION_SIZE=y
++CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
++CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
++CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+diff --git a/tests/host/test_trick_core.c b/tests/host/test_trick_core.c
+new file mode 100644
+index 0000000..ce3042a
+--- /dev/null
++++ b/tests/host/test_trick_core.c
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 THE POOM
++
++/*
++ * Host tests for THE TRICK's maths and address memory. From the_poom/:
++ *   cc -Wall -Wextra -Iapplications/poom_app_pack/include tests/host/test_trick_core.c \
++ *      applications/poom_app_pack/src/trick_core.c -lm -o /tmp/test_trick_core && /tmp/test_trick_core
++ */
++
++#include "trick_core.h"
++
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++static int s_failed;
++
++#define CHECK(cond)                                                        \
++    do                                                                     \
++    {                                                                      \
++        if(!(cond))                                                        \
++        {                                                                  \
++            ++s_failed;                                                    \
++            printf("FAIL %s:%d: %s\n", __func__, __LINE__, #cond);         \
++        }                                                                  \
++    } while(0)
++
++static float angle_error_(float a, float b)
++{
++    const float d = fabsf(trick_wrap360(a - b));
++    return (d > 180.0f) ? 360.0f - d : d;
++}
++
++static float noise_(float amplitude)
++{
++    return amplitude * ((2.0f * (float)rand() / (float)RAND_MAX) - 1.0f);
++}
++
++/* Turn on the spot from start to start+sweep with a transmitter at target. */
++static void turn_(trick_bearing_t *b, float target, float swing, float noise, float start, float sweep)
++{
++    (void)memset(b, 0, sizeof(*b));
++    for(float h = start; h < start + sweep; h += 5.0f)
++    {
++        const float rad = (h - target) * 3.14159265f / 180.0f;
++        trick_bearing_add(b, h, -65.0f + (swing * cosf(rad)) + noise_(noise), 10U);
++    }
++}
++
++static void test_bearing_(void)
++{
++    trick_bearing_t b;
++    float deg = 0.0f;
++
++    for(float target = 0.0f; target < 360.0f; target += 15.0f)
++    {
++        turn_(&b, target, 6.0f, 2.0f, 200.0f, 360.0f);
++        CHECK(trick_bearing_fit(&b, 11U, &deg));
++        CHECK(angle_error_(deg, target) < 20.0f);
++    }
++
++    turn_(&b, 90.0f, 6.0f, 0.0f, 0.0f, 180.0f); /* Half a turn. */
++    CHECK(!trick_bearing_fit(&b, 11U, &deg));
++    turn_(&b, 90.0f, 0.0f, 0.0f, 0.0f, 360.0f); /* Same strength everywhere. */
++    CHECK(!trick_bearing_fit(&b, 11U, &deg));
++
++    turn_(&b, 90.0f, 6.0f, 0.0f, -720.0f, 360.0f); /* Headings outside 0..360. */
++    CHECK(trick_bearing_coverage(&b, 11U) == TRICK_BEARING_BINS);
++    CHECK(trick_bearing_fit(&b, 11U, &deg));
++    CHECK(!trick_bearing_fit(&b, 11U + TRICK_BEARING_AGE_S, &deg)); /* Readings expire. */
++    CHECK(trick_bearing_coverage(&b, 11U + TRICK_BEARING_AGE_S) == 0U);
++}
++
++static void test_distance_(void)
++{
++    CHECK(fabsf(trick_distance_m(TRICK_KIND_WIFI, 6U, -40.0f) - 1.0f) < 0.01f);
++    CHECK(fabsf(trick_distance_m(TRICK_KIND_BLE, 0U, -59.0f) - 1.0f) < 0.01f);
++    CHECK(trick_distance_m(TRICK_KIND_WIFI, 6U, -70.0f) > trick_distance_m(TRICK_KIND_WIFI, 6U, -60.0f));
++    CHECK(trick_distance_m(TRICK_KIND_WIFI, 6U, 0.0f) >= 0.3f);
++    CHECK(trick_distance_m(TRICK_KIND_WIFI, 6U, -127.0f) <= 150.0f);
++}
++
++static void test_seen_(void)
++{
++    trick_seen_entry_t entries[3] = {0};
++    trick_seen_table_t t = {.entries = entries, .cap = 3U, .session = 1U};
++    const uint8_t a[6] = {2, 0, 0, 0, 0, 1}, b[6] = {2, 0, 0, 0, 0, 2};
++    const uint8_t c[6] = {2, 0, 0, 0, 0, 3}, d[6] = {2, 0, 0, 0, 0, 4};
++    uint16_t earlier = 9U;
++
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, a, "home", &earlier));
++    CHECK((earlier == 0U) && t.dirty && (t.count == 1U));
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, a, "home", &earlier)); /* Same session. */
++    CHECK(earlier == 0U);
++
++    t.session = 2U;
++    CHECK(trick_seen_table_note(&t, TRICK_KIND_WIFI, a, "home", &earlier));
++    CHECK(earlier == 1U);
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, a, "home", &earlier)); /* One alert a session. */
++    CHECK(earlier == 1U);
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_BLE, a, "", &earlier)); /* Other radio, new entry. */
++    CHECK((earlier == 0U) && (t.count == 2U));
++
++    t.session = 3U;
++    entries[0].flags = TRICK_SEEN_IGNORED;
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, a, "home", &earlier));
++    CHECK(earlier == 2U);
++
++    /* Full table: the oldest entry goes, an ignored one stays. */
++    t.session = 4U;
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, b, "", &earlier));
++    t.session = 5U;
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, c, "", &earlier));
++    CHECK(t.count == 3U);
++    CHECK(memcmp(entries[0].addr, a, 6U) == 0);
++    CHECK((entries[1].kind == TRICK_KIND_WIFI) && (memcmp(entries[1].addr, c, 6U) == 0));
++    entries[1].flags = entries[2].flags = TRICK_SEEN_IGNORED;
++    CHECK(!trick_seen_table_note(&t, TRICK_KIND_WIFI, d, "", &earlier)); /* Nothing may be evicted. */
++    CHECK(t.count == 3U);
++}
++
++static void test_text_and_addresses_(void)
++{
++    char out[8];
++    const uint8_t fixed[6] = {0xC1, 0, 0, 0, 0, 0}, rotating[6] = {0x41, 0, 0, 0, 0, 0};
++
++    trick_clean_name(out, sizeof(out), "a,\"\n\xC3z", 6U);
++    CHECK(strcmp(out, "a____z") == 0);
++    trick_clean_name(out, sizeof(out), "0123456789", 10U);
++    CHECK(strcmp(out, "0123456") == 0);
++
++    CHECK(trick_ble_addr_rotates(true, rotating));
++    CHECK(!trick_ble_addr_rotates(true, fixed));
++    CHECK(!trick_ble_addr_rotates(false, rotating));
++}
++
++int main(void)
++{
++    srand(1);
++    test_bearing_();
++    test_distance_();
++    test_seen_();
++    test_text_and_addresses_();
++    printf(s_failed ? "%d checks failed\n" : "trick_core: all checks passed\n", s_failed);
++    return (s_failed != 0) ? 1 : 0;
++}
