@@ -13,6 +13,8 @@
 
 #include "esp_wifi.h"
 
+#define TRICK_WIFI_CHANNELS (38U) /**< Calls of trick_wifi_scan_next() for a full round. */
+
 typedef void (*trick_wifi_ap_cb_t)(const wifi_ap_record_t *ap);
 
 bool trick_wifi_start(void);

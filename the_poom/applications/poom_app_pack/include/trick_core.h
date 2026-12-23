@@ -93,6 +93,24 @@ typedef struct
 bool trick_seen_table_note(trick_seen_table_t *t, trick_kind_t kind, const uint8_t addr[6],
                            const char *name, uint16_t *earlier);
 
+/* ---- Movement zones ---- */
+
+#define TRICK_ZONE_NONE (-1)
+#define TRICK_ZONE_SEVERAL (-2)
+
+/**
+ * Picks the Wi-Fi path that movement disturbs most.
+ * Each score is relative to that path's own quiet level, so only a clear lead (1.5 times the
+ * runner-up) counts as an answer.
+ * @param score Movement strength 0..100 per path.
+ * @param moving Whether each path is confirmed to be disturbed.
+ * @return Index of the path, TRICK_ZONE_NONE or TRICK_ZONE_SEVERAL.
+ */
+int trick_zone_pick(const uint8_t *score, const bool *moving, int count);
+
+/** True when two access point addresses look like networks of one router, thus one place. */
+bool trick_same_router(const uint8_t a[6], const uint8_t b[6]);
+
 /** True for BLE random addresses that rotate, so remembering them is pointless. */
 bool trick_ble_addr_rotates(bool is_random, const uint8_t addr[6]);
 

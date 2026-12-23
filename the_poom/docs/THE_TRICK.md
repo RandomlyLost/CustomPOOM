@@ -31,33 +31,67 @@ devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 
 ## HEARTBEAT SENSOR
 
-A sweep screen like the heartbeat sensor in games: a pulse runs outwards, blips
-show where people move, and a beep gets higher as the nearest one gets closer.
+Uses Wi-Fi sensing (CSI). The POOM lies still and listens to Wi-Fi transmitters.
+Someone who moves near the straight path between a transmitter and the POOM
+changes how that signal arrives, also through ordinary walls.
 
-The POOM's own radio cannot locate people, so this needs a **HLK-LD2450** 24 GHz
-radar module. It reports up to three moving targets, up to 6 m away and 60
-degrees to either side. It sends them over its own Bluetooth, so nothing is wired to
-the POOM. The module only needs 5 V power on its 5V and GND pins. Its supply
-should manage at least 200 mA. The POOM's Qwiic
-port does not suit it: that is I2C, and the radar speaks serial.
+- **One router**: tells that something moves, not where.
+- **Two to four transmitters in different places, on one channel**: each path is a
+  rough zone. The screen says NEAR and the name of the path that is disturbed
+  clearly most, or ZONE UNCLEAR.
 
-1. Power the radar and open HEARTBEAT SENSOR.
-2. Hold the radar next to the POOM until it is found, then press A. The POOM
-   remembers it and reconnects by itself from then on. To change radars, open
-   HEARTBEAT SENSOR with the old one switched off and press RIGHT (FORGET).
-3. Point the side with the antennas where you want to look.
+[Zone senders](../../zone-sender/README.md) are the best transmitters: any ESP32
+board, such as an ESP-WROOM-32S, with the small program in `zone-sender/`.
+Several ordinary networks also work if they share a channel and stand in
+different places.
+
+1. Open HEARTBEAT SENSOR and wait for the list. Zone senders are on top and
+   already ticked. Tick others with A, up to four on one channel.
+2. Press RIGHT. Put the POOM down where it can stay, and step away within 10
+   seconds.
+3. Keep still, away from the paths, for the 30 seconds in which it learns how
+   quiet the room is.
+4. The bars show how much each path is disturbed. The heart and the beep mean
+   confirmed movement.
+
+| Button | Action |
+| --- | --- |
+| UP / DOWN | Choose a network |
+| A | Tick it; on the measuring screen, learn the quiet room again |
+| RIGHT | Start |
+| B | Back |
+
+Picking up the POOM hides the result, and after 2 seconds it learns again,
+because its own movement looks like everyone moving.
+
+What it cannot do:
+
+- It gives no position, distance, direction or number of people, and it does not
+  measure heartbeats or breathing.
+- Pets, fans and doors count as movement. Someone who keeps still is not noticed.
+- Two people in two zones, or one person near the POOM where all paths meet,
+  usually give ZONE UNCLEAR.
+- NO DATA means that the network sends nothing that carries channel information.
+  This is common for 2.4 GHz routers, whose beacons use an old rate. Try the 5
+  GHz network or a zone sender.
+- Do not rely on it for safety or rescue.
+
+### LD2450 radar add-on
+
+The last line of the list opens an optional screen for a **HLK-LD2450** 24 GHz
+radar module, the only part here that measures positions: up to three moving
+targets, up to 6 m away and 60 degrees to either side. It sends them over its own
+Bluetooth, so nothing is wired to the POOM. It needs 5 V and a supply of at least
+200 mA. The Qwiic port does not suit it: that is I2C, and the radar speaks serial.
+
+Hold the powered radar next to the POOM until it is found, then press A. The POOM
+remembers it. To change radars, open the screen with the old one switched off and
+press RIGHT (FORGET).
 
 | Button | Action |
 | --- | --- |
 | UP / DOWN | FLIP: swap left and right, if the radar is mounted upside down |
 | RIGHT | HELD: the radar is fixed to the POOM, so blips are hidden while you move. FIXED: the radar stands still on its own |
-
-What it cannot do:
-
-- It detects movement, not heartbeats. Pets, fans and curtains also show up, and
-  someone who keeps still fades out.
-- It is made to be mounted firmly. In the hand, stop and hold still to scan.
-- Walls and metal weaken or block it. Do not rely on it for safety or rescue.
 
 Without a radar, A starts a demo with invented blips. It is marked DEMO and NOT
 REAL the whole time.

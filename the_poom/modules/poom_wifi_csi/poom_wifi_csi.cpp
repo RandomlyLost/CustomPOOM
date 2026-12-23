@@ -17,11 +17,16 @@ struct csi_sample_t {
     bool first_invalid;
     int8_t bytes[kBytes];
 };
-struct poom_wifi_csi {
+struct csi_link_t {
     CsiMotionModel model;
-    csi_sample_t queue[kSamples], scratch;
-    uint8_t target[6], channel, head, tail, count;
+    csi_sample_t queue[kSamples];
+    uint8_t target[6], head, tail, count;
     uint32_t accepted, dropped;
+};
+struct poom_wifi_csi {
+    csi_link_t links[POOM_WIFI_CSI_MAX_LINKS];
+    csi_sample_t scratch;
+    uint8_t channel, link_count;
     bool radio_ready, closing;
 };
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -36,26 +41,37 @@ static void receive(void *, wifi_csi_info_t *info) {
     const uint32_t now=now_ms();
     portENTER_CRITICAL(&s_lock);
     poom_wifi_csi_t *s=s_receiver;
-    if(s && std::memcmp(info->mac,s->target,6U)==0 && info->rx_ctrl.channel==s->channel) {
-        if(s->count == kSamples) increment(s->dropped);
+    csi_link_t *link=nullptr;
+    if(s && info->rx_ctrl.channel==s->channel)
+        for(uint8_t i=0;i<s->link_count && !link;++i)
+            if(std::memcmp(info->mac,s->links[i].target,6U)==0)link=&s->links[i];
+    if(link) {
+        if(link->count == kSamples) increment(link->dropped);
         else {
-            csi_sample_t &item=s->queue[s->head];
+            csi_sample_t &item=link->queue[link->head];
             item.length=info->len<kBytes?info->len:kBytes;
             item.length &= ~3U; /* complete complex tones only */
             item.first_invalid=info->first_word_invalid;item.rssi=info->rx_ctrl.rssi;item.time_ms=now;
             std::memcpy(item.bytes,info->buf,item.length);
-            s->head=(s->head+1U)%kSamples;++s->count;
+            link->head=(link->head+1U)%kSamples;++link->count;
         }
     }
     portEXIT_CRITICAL(&s_lock);
 }
 #endif
 esp_err_t poom_wifi_csi_start(poom_wifi_csi_t **out,const uint8_t bssid[6],uint8_t channel) {
-    if(!out || *out || !bssid || (bssid[0]&1U) || !poom_wifi_ctrl_channel_is_valid(channel)) return ESP_ERR_INVALID_ARG;
+    return poom_wifi_csi_start_links(out,reinterpret_cast<const uint8_t (*)[6]>(bssid),1U,channel);
+}
+esp_err_t poom_wifi_csi_start_links(poom_wifi_csi_t **out,const uint8_t (*bssids)[6],uint8_t count,uint8_t channel) {
+    if(!out || *out || !bssids || !count || count>POOM_WIFI_CSI_MAX_LINKS || !poom_wifi_ctrl_channel_is_valid(channel)) return ESP_ERR_INVALID_ARG;
 #if !CONFIG_IDF_TARGET_ESP32C5 || !CONFIG_ESP_WIFI_CSI_ENABLED
     return ESP_ERR_NOT_SUPPORTED;
 #else
-    static const uint8_t zero[6]={}; if(std::memcmp(bssid,zero,6U)==0) return ESP_ERR_INVALID_ARG;
+    static const uint8_t zero[6]={};
+    for(uint8_t i=0;i<count;++i) {
+        if((bssids[i][0]&1U) || std::memcmp(bssids[i],zero,6U)==0) return ESP_ERR_INVALID_ARG;
+        for(uint8_t j=0;j<i;++j) if(std::memcmp(bssids[i],bssids[j],6U)==0) return ESP_ERR_INVALID_ARG;
+    }
     portENTER_CRITICAL(&s_lock);const bool busy=s_claimed;if(!busy)s_claimed=true;portEXIT_CRITICAL(&s_lock);
     if(busy)return ESP_ERR_INVALID_STATE;
     bool promisc=false;(void)esp_wifi_get_promiscuous(&promisc);
@@ -64,8 +80,8 @@ esp_err_t poom_wifi_csi_start(poom_wifi_csi_t **out,const uint8_t bssid[6],uint8
     }
     void *memory=heap_caps_calloc(1U,sizeof(poom_wifi_csi_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!memory){portENTER_CRITICAL(&s_lock);s_claimed=false;portEXIT_CRITICAL(&s_lock);return ESP_ERR_NO_MEM;}
-    auto *s=new(memory) poom_wifi_csi_t{};*out=s;std::memcpy(s->target,bssid,6);s->channel=channel;
-    s->model.reset(now_ms());
+    auto *s=new(memory) poom_wifi_csi_t{};*out=s;s->channel=channel;s->link_count=count;
+    for(uint8_t i=0;i<count;++i){std::memcpy(s->links[i].target,bssids[i],6);s->links[i].model.reset(now_ms());}
     s->radio_ready=true; /* Controller init can fail after starting the driver. */
     esp_err_t error=poom_wifi_ctrl_init_sta();
     if(error!=ESP_OK){poom_wifi_csi_stop(out);return error;}
@@ -87,27 +103,32 @@ esp_err_t poom_wifi_csi_start(poom_wifi_csi_t **out,const uint8_t bssid[6],uint8
 }
 void poom_wifi_csi_recalibrate(poom_wifi_csi_t *s) {
     if(!s || s->closing)return;
-    portENTER_CRITICAL(&s_lock);s->head=s->tail=s->count=0;s->accepted=s->dropped=0;portEXIT_CRITICAL(&s_lock);
-    s->model.reset(now_ms());
+    for(uint8_t i=0;i<s->link_count;++i) {
+        csi_link_t &link=s->links[i];
+        portENTER_CRITICAL(&s_lock);link.head=link.tail=link.count=0;link.accepted=link.dropped=0;portEXIT_CRITICAL(&s_lock);
+        link.model.reset(now_ms());
+    }
 }
-void poom_wifi_csi_poll(poom_wifi_csi_t *s,poom_csi_status_t *status) {
-    if(!s || !status || s->closing)return;
+void poom_wifi_csi_poll(poom_wifi_csi_t *s,poom_csi_status_t *status) { poom_wifi_csi_poll_link(s,0U,status); }
+void poom_wifi_csi_poll_link(poom_wifi_csi_t *s,uint8_t index,poom_csi_status_t *status) {
+    if(!s || !status || s->closing || index>=s->link_count)return;
+    csi_link_t &link=s->links[index];
     for(size_t i=0;i<kSamples;++i) {
-        portENTER_CRITICAL(&s_lock);const bool ready=s->count!=0U;
-        if(ready){s->scratch=s->queue[s->tail];s->tail=(s->tail+1U)%kSamples;--s->count;}
+        portENTER_CRITICAL(&s_lock);const bool ready=link.count!=0U;
+        if(ready){s->scratch=link.queue[link.tail];link.tail=(link.tail+1U)%kSamples;--link.count;}
         portEXIT_CRITICAL(&s_lock);if(!ready)break;
         const auto &item=s->scratch;
-        const bool valid=s->model.addSample(item.bytes,item.length,item.rssi,item.time_ms,item.first_invalid,CsiMotionModel::SampleEncoding::SIGNED_12_LE);
-        portENTER_CRITICAL(&s_lock);if(valid)increment(s->accepted);else increment(s->dropped);portEXIT_CRITICAL(&s_lock);
+        const bool valid=link.model.addSample(item.bytes,item.length,item.rssi,item.time_ms,item.first_invalid,CsiMotionModel::SampleEncoding::SIGNED_12_LE);
+        portENTER_CRITICAL(&s_lock);if(valid)increment(link.accepted);else increment(link.dropped);portEXIT_CRITICAL(&s_lock);
     }
-    portENTER_CRITICAL(&s_lock);const uint32_t accepted=s->accepted,dropped=s->dropped;portEXIT_CRITICAL(&s_lock);
-    const uint32_t now=now_ms();s->model.tick(now,accepted,dropped);
-    status->state=static_cast<poom_csi_state_t>(s->model.state());status->calibration=s->model.calibrationPercent(now);
-    status->score=s->model.motionScore();status->reliability=s->model.reliability();status->amplitude=s->model.amplitudeScore();
-    status->phase=s->model.phaseScore();status->correlation=s->model.correlationScore();status->channel=s->channel;
-    status->samples_per_second=s->model.samplesPerSecond();status->rssi=s->model.rssi();status->accepted=accepted;
-    status->dropped=dropped;status->calibrated=s->model.calibrated();
-    for(size_t i=0;i<64U;++i)status->history[i]=s->model.history()[(s->model.historyHead()+CsiMotionModel::kHistorySize-64U+i)%CsiMotionModel::kHistorySize];
+    portENTER_CRITICAL(&s_lock);const uint32_t accepted=link.accepted,dropped=link.dropped;portEXIT_CRITICAL(&s_lock);
+    const uint32_t now=now_ms();link.model.tick(now,accepted,dropped);
+    status->state=static_cast<poom_csi_state_t>(link.model.state());status->calibration=link.model.calibrationPercent(now);
+    status->score=link.model.motionScore();status->reliability=link.model.reliability();status->amplitude=link.model.amplitudeScore();
+    status->phase=link.model.phaseScore();status->correlation=link.model.correlationScore();status->channel=s->channel;
+    status->samples_per_second=link.model.samplesPerSecond();status->rssi=link.model.rssi();status->accepted=accepted;
+    status->dropped=dropped;status->calibrated=link.model.calibrated();
+    for(size_t i=0;i<64U;++i)status->history[i]=link.model.history()[(link.model.historyHead()+CsiMotionModel::kHistorySize-64U+i)%CsiMotionModel::kHistorySize];
 }
 static bool stopped(esp_err_t error) {
     return error==ESP_OK || error==ESP_ERR_WIFI_NOT_INIT || error==ESP_ERR_WIFI_NOT_STARTED;

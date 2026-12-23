@@ -2,10 +2,10 @@
 // Copyright (c) 2026 THE POOM
 
 /*
- * THE TRICK > HEARTBEAT SENSOR
+ * THE TRICK > HEARTBEAT SENSOR > LD2450 RADAR
  *
- * A sweep screen for a HLK-LD2450 24 GHz radar, which reports the position of up to three moving
- * targets within 6 m and 60 degrees to either side. The POOM's own radio cannot do this. The radar
+ * The optional extra to the Wi-Fi sensing in menu_trick_heartbeat.c: a sweep screen for a HLK-LD2450 24 GHz radar, which reports the position of up to three moving
+ * targets within 6 m and 60 degrees to either side, which Wi-Fi sensing cannot do. The radar
  * streams over its built-in Bluetooth, so it only needs 5 V power and no wire to the POOM.
  *
  * The radar sees movement, not people: pets and fans show up, and someone who keeps still fades
@@ -38,6 +38,7 @@
 #include "trick_core.h"
 #include "trick_ld2450.h"
 #include "trick_motion.h"
+#include "trick_radar.h"
 #include "trick_ui.h"
 
 #define PEOPLE_NAME          "HLK-LD2450"
@@ -359,10 +360,10 @@ static void draw_(people_view_t view, const trick_ld2450_scan_t *scan, const cha
 
     switch(view)
     {
-        case PEOPLE_LIVE: trick_ui_finish("HEARTBEAT SENSOR", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
-        case PEOPLE_DEMO: trick_ui_finish("HEARTBEAT SENSOR", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
-        case PEOPLE_OFFER: trick_ui_finish("HEARTBEAT SENSOR", NULL, NULL, "USE", NULL, "BACK"); break;
-        default: trick_ui_finish("HEARTBEAT SENSOR", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
+        case PEOPLE_LIVE: trick_ui_finish("LD2450 RADAR", "LIVE", "FLIP", NULL, fixed ? "HELD" : "FIXED", "BACK"); break;
+        case PEOPLE_DEMO: trick_ui_finish("LD2450 RADAR", "DEMO", NULL, "END DEMO", NULL, "BACK"); break;
+        case PEOPLE_OFFER: trick_ui_finish("LD2450 RADAR", NULL, NULL, "USE", NULL, "BACK"); break;
+        default: trick_ui_finish("LD2450 RADAR", NULL, NULL, "DEMO", saved ? "FORGET" : NULL, "BACK"); break;
     }
 }
 
@@ -371,22 +372,20 @@ static void save_cfg_(const people_cfg_t *cfg)
     (void)poom_secrets_set_blob(PEOPLE_KEY, cfg, sizeof(*cfg));
 }
 
-static void people_task_(void *arg)
+void trick_radar_run(void)
 {
     people_t *r;
     bool running = true;
     uint32_t last_phase = 0U;
     size_t len = sizeof(people_cfg_t);
-    (void)arg;
 
     r = heap_caps_calloc(1U, sizeof(*r), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if(r != NULL) r->lock = xSemaphoreCreateMutex();
     if((r == NULL) || (r->lock == NULL))
     {
         free(r);
-        trick_ui_message("HEARTBEAT SENSOR", "NOT ENOUGH MEMORY", "");
+        trick_ui_message("LD2450 RADAR", "NOT ENOUGH MEMORY", "");
         while(trick_ui_button(1000U) != BUTTON_B) {}
-        trick_ui_leave();
         return;
     }
     if((poom_secrets_get_blob(PEOPLE_KEY, &r->cfg, &len) != ESP_OK) || (len != sizeof(r->cfg)))
@@ -469,7 +468,7 @@ static void people_task_(void *arg)
         last_phase = phase;
     }
 
-    trick_ui_message("HEARTBEAT SENSOR", "CLOSING...", "");
+    trick_ui_message("LD2450 RADAR", "CLOSING...", "");
     r->stop = true;
     while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
     s_p = NULL;
@@ -478,10 +477,4 @@ static void people_task_(void *arg)
     trick_motion_stop();
     vSemaphoreDelete(r->lock);
     free(r);
-    trick_ui_leave();
-}
-
-void menu_trick_people_show(void)
-{
-    trick_ui_launch(people_task_, "trick_people_ui");
 }

@@ -186,3 +186,24 @@ bool trick_seen_table_note(trick_seen_table_t *t, trick_kind_t kind, const uint8
     t->dirty = true;
     return (e->flags & TRICK_SEEN_IGNORED) == 0U;
 }
+
+int trick_zone_pick(const uint8_t *score, const bool *moving, int count)
+{
+    int best = TRICK_ZONE_NONE, second = 0;
+    for(int i = 0; i < count; ++i)
+    {
+        if(moving[i] && ((best < 0) || (score[i] > score[best]))) best = i;
+    }
+    if(best < 0) return TRICK_ZONE_NONE;
+    for(int i = 0; i < count; ++i)
+    {
+        if((i != best) && (score[i] > second)) second = score[i];
+    }
+    return ((2 * (int)score[best]) >= (3 * second)) ? best : TRICK_ZONE_SEVERAL;
+}
+
+bool trick_same_router(const uint8_t a[6], const uint8_t b[6])
+{
+    /* One router's networks usually differ only in the first or the last byte. */
+    return memcmp(&a[1], &b[1], 4U) == 0;
+}

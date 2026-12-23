@@ -53,5 +53,32 @@ int main(){
     deinit_fail=false;CHECK(poom_wifi_csi_stop(&s)==ESP_OK);CHECK(!s);
     reset();fail_at=1;deinit_fail=true;CHECK(poom_wifi_csi_start(&s,ap,6)==ESP_FAIL);CHECK(s);
     deinit_fail=false;CHECK(poom_wifi_csi_stop(&s)==ESP_OK);CHECK(!s);
+    /* Several links: samples, drops and calibration stay apart. */
+    const uint8_t two[2][6]={{2,0x11,0x22,0x33,0x44,0x55},{2,0x11,0x22,0x33,0x44,0x99}},same[2][6]={{2,1},{2,1}},group[2][6]={{2,1},{3,1}};
+    reset();CHECK(poom_wifi_csi_start_links(&s,two,0,6)==ESP_ERR_INVALID_ARG);
+    CHECK(poom_wifi_csi_start_links(&s,two,POOM_WIFI_CSI_MAX_LINKS+1U,6)==ESP_ERR_INVALID_ARG);
+    CHECK(poom_wifi_csi_start_links(&s,same,2,6)==ESP_ERR_INVALID_ARG);CHECK(poom_wifi_csi_start_links(&s,group,2,6)==ESP_ERR_INVALID_ARG);
+    CHECK(calls==0);CHECK(poom_wifi_csi_start_links(&s,two,2,6)==ESP_OK);
+    sample.rx_ctrl.channel=6;sample.len=sizeof(bytes);
+    /* Forty seconds at 20 frames a second; only the second path changes, and only after calibration. */
+    poom_csi_status_t a={},b={};
+    for(clock_ms=0;clock_ms<40000U;clock_ms+=50U) {
+        for(unsigned n=0;n<2;++n) {
+            for(unsigned i=0;i<sizeof(bytes);i+=4){
+                bytes[i]=(int8_t)(80+(int)((i*7U+clock_ms/50U*13U)%5U));
+                bytes[i+2]=(int8_t)(20+((n && clock_ms>32000U)?(int)((i*(1U+clock_ms/50U%7U))%90U):(int)((i+clock_ms/50U)%3U)));
+            }
+            std::memcpy(sample.mac,two[n],6);callback(nullptr,&sample);
+        }
+        poom_wifi_csi_poll_link(s,0,&a);poom_wifi_csi_poll_link(s,1,&b);
+        if(clock_ms==20000U){CHECK(!a.calibrated && !b.calibrated);CHECK(a.accepted==401 && b.accepted==401);}
+    }
+    CHECK(a.calibrated && b.calibrated);CHECK(a.state==POOM_CSI_STILL);CHECK(b.state==POOM_CSI_MOTION);CHECK(b.score>a.score);
+    CHECK(b.samples_per_second>=19 && b.samples_per_second<=21);
+    for(unsigned i=0;i<30;++i)callback(nullptr,&sample);
+    poom_wifi_csi_poll_link(s,0,&a);poom_wifi_csi_poll_link(s,1,&b);CHECK(a.dropped==0);CHECK(b.dropped==18);
+    b.score=77;poom_wifi_csi_poll_link(s,2,&b);CHECK(b.score==77);
+    poom_wifi_csi_recalibrate(s);poom_wifi_csi_poll_link(s,0,&a);poom_wifi_csi_poll_link(s,1,&b);CHECK(!a.calibrated && !b.calibrated && b.accepted==0);
+    CHECK(poom_wifi_csi_stop(&s)==ESP_OK);CHECK(!s);
     std::printf("CSI lifecycle: %u checks passed\n",checks);return 0;
 }

@@ -1149,11 +1149,11 @@ static void action_trick_radar_(void)
 }
 
 /** Shows moving people found by an external radar. */
-static void action_trick_people_(void)
+static void action_trick_heartbeat_(void)
 {
     detach_menu_();
     vTaskDelay(pdMS_TO_TICKS(180U));
-    menu_trick_people_show();
+    menu_trick_heartbeat_show();
 }
 
 #if TRICK_SEEN_ENABLED
@@ -1420,7 +1420,7 @@ static const poom_menu_item_t s_apps_trick[] = {
     {"ESP SDR", action_esp_sdr_},
     {"WIFI MAP", action_trick_map_},
     {"RADAR", action_trick_radar_},
-    {"HEARTBEAT SENSOR", action_trick_people_},
+    {"HEARTBEAT SENSOR", action_trick_heartbeat_},
 #if TRICK_SEEN_ENABLED
     {"SEEN BEFORE", action_trick_seen_},
 #endif

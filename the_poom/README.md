@@ -70,7 +70,7 @@ The current launcher groups apps into six user-facing families:
 - `THE MAKER`
   Development tools such as sensor plotting, drone tools, Lua, I2C, and Edge AI.
 - `THE TRICK`
-  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and a people sweep for an add-on radar.
+  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and a Wi-Fi sensing heartbeat sensor.
 - `SETTINGS`
   Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
 
@@ -176,7 +176,7 @@ See [docs/THE_TRICK.md](docs/THE_TRICK.md).
 | `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 | `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
 | `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
-| `HEARTBEAT SENSOR` | Shows moving people around an external HLK-LD2450 radar, connected over Bluetooth. |
+| `HEARTBEAT SENSOR` | Feels movement through Wi-Fi sensing, with rough zones when several senders are placed; optional HLK-LD2450 radar. |
 
 #### SETTINGS
 

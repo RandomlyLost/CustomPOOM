@@ -135,6 +135,24 @@ static void test_text_and_addresses_(void)
     CHECK(!trick_ble_addr_rotates(false, rotating));
 }
 
+static void test_zones_(void)
+{
+    const uint8_t clear[3] = {10U, 80U, 50U}, close[3] = {10U, 80U, 60U}, full[2] = {100U, 100U}, zero[2] = {0U, 0U};
+    const bool one[3] = {false, true, false}, none[3] = {false, false, false}, both[2] = {true, true};
+    const uint8_t a[6] = {0x10, 1, 2, 3, 4, 5}, a2[6] = {0x12, 1, 2, 3, 4, 9}, b[6] = {0x10, 1, 2, 3, 5, 5};
+
+    CHECK(trick_zone_pick(clear, one, 3) == 1);
+    CHECK(trick_zone_pick(clear, none, 3) == TRICK_ZONE_NONE);
+    CHECK(trick_zone_pick(close, one, 3) == TRICK_ZONE_SEVERAL); /* No clear lead. */
+    CHECK(trick_zone_pick(full, both, 2) == TRICK_ZONE_SEVERAL); /* Both at the limit. */
+    CHECK(trick_zone_pick(&clear[1], &one[1], 1) == 0);
+    CHECK(trick_zone_pick(zero, one, 1) == TRICK_ZONE_NONE);
+    CHECK(trick_zone_pick(clear, one, 0) == TRICK_ZONE_NONE);
+
+    CHECK(trick_same_router(a, a2));
+    CHECK(!trick_same_router(a, b));
+}
+
 int main(void)
 {
     srand(1);
@@ -142,6 +160,7 @@ int main(void)
     test_distance_();
     test_seen_();
     test_text_and_addresses_();
+    test_zones_();
     printf(s_failed ? "%d checks failed\n" : "trick_core: all checks passed\n", s_failed);
     return (s_failed != 0) ? 1 : 0;
 }

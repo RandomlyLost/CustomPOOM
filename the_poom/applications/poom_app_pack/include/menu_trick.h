@@ -21,8 +21,8 @@ void menu_trick_map_show(void);
 /** Distance and direction of nearby Wi-Fi and BLE devices, with the seen-before alert. */
 void menu_trick_radar_show(void);
 
-/** Sweep screen of moving people around an external HLK-LD2450 radar, with a labelled demo. */
-void menu_trick_people_show(void);
+/** Feels movement through Wi-Fi (CSI) and names the disturbed path; optional HLK-LD2450 radar screen. */
+void menu_trick_heartbeat_show(void);
 
 /** Lists remembered addresses; mute the alert for known ones or forget them all. */
 void menu_trick_seen_show(void);

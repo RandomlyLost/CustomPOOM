@@ -21,6 +21,7 @@ static const uint8_t s_channels[] = {
     149, 153, 157, 161, 165,
 };
 #define CHANNEL_COUNT (sizeof(s_channels))
+_Static_assert(CHANNEL_COUNT == TRICK_WIFI_CHANNELS, "update TRICK_WIFI_CHANNELS");
 
 static bool s_refused[CHANNEL_COUNT]; /* not allowed by the current regulatory domain */
 static uint8_t s_next;
