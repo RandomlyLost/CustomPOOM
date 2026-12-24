@@ -3,7 +3,7 @@
 
 /**
  * @file menu_beast_sdr.c
- * @brief THE BEAST > ESP SDR launcher.
+ * @brief THE TRICK > ESP SDR launcher.
  *
  * ESP-SDR (https://github.com/ESPARGOS/esp-sdr, GPL-3.0-or-later) is a separate firmware image.
  * It needs link-time hooks into the Wi-Fi PHY library and its own memory layout, so it cannot

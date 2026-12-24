@@ -15,15 +15,17 @@
 #include "poom_menu_icons/the_beast_title.h"
 #include "poom_menu_icons/the_gamer_title.h"
 #include "poom_menu_icons/the_maker_title.h"
+#include "poom_menu_icons/the_trick_title.h"
 #include "poom_menu_icons/the_zen_title.h"
 #include "poom_menu_icons/settings_title.h"
+#include "poom_menu_icons/trick_icon.h"
 #include "poom_menu_icons/zen_icon.h"
 
 extern "C" {
 
 uint8_t poom_menu_mode_count(void)
 {
-    return 5;
+    return 6;
 }
 
 const uint8_t *poom_menu_mode_icon(uint8_t idx)
@@ -38,6 +40,8 @@ const uint8_t *poom_menu_mode_icon(uint8_t idx)
         return MenuIcons::Gamer;
     case 3:
         return MenuIcons::Maker;
+    case 4:
+        return MenuIcons::Trick;
     default:
         return MenuIcons::Settings;
     }
@@ -55,6 +59,8 @@ const uint8_t *poom_menu_mode_title(uint8_t idx)
         return MenuIcons::TheGamerTitle;
     case 3:
         return MenuIcons::TheMakerTitle;
+    case 4:
+        return MenuIcons::TheTrickTitle;
     default:
         return MenuIcons::SettingsTitle;
     }

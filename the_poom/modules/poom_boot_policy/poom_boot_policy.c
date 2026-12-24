@@ -36,7 +36,7 @@
 #define POOM_BOOT_POLICY_KEY_GAME_ID "game_id"
 #define POOM_BOOT_POLICY_KEY_GAME_VER "game_ver"
 #define POOM_BOOT_POLICY_APPS_DIR    "/sdcard/apps"
-/* THE BEAST > ESP SDR: ESP-SDR image that can sit in ota_1 instead of a game. */
+/* THE TRICK > ESP SDR: ESP-SDR image that can sit in ota_1 instead of a game. */
 #define POOM_BOOT_POLICY_SDR_PROJECT  "esp_sdr"
 #define POOM_BOOT_POLICY_KEY_RET_BEAST "ret_beast"
 #define POOM_BOOT_POLICY_BUFFER_SIZE (4096U)
@@ -54,7 +54,7 @@ static bool s_game_present = false;
 static bool s_game_present_known = false;
 /** True when this boot follows a game exit through the exit combo. */
 static bool s_returned_from_game = false;
-/** True when this boot follows a session in THE BEAST > ESP SDR. */
+/** True when this boot follows a session in THE TRICK > ESP SDR. */
 static bool s_returned_from_sdr = false;
 
 static const esp_partition_t* poom_boot_policy_find_partition_(esp_partition_subtype_t subtype);
@@ -121,7 +121,7 @@ static bool poom_boot_policy_partition_has_valid_app_(const esp_partition_t* par
 }
 
 /**
- * @brief Checks whether a partition holds the ESP-SDR image used by THE BEAST > ESP SDR.
+ * @brief Checks whether a partition holds the ESP-SDR image used by THE TRICK > ESP SDR.
  *
  * @param[in] partition Partition to inspect.
  *
@@ -285,7 +285,7 @@ esp_err_t poom_boot_policy_apply_startup_policy(void)
 
         if((poom_secrets_get_u32(POOM_BOOT_POLICY_KEY_RET_BEAST, &ret_beast) == ESP_OK) && (ret_beast != 0U))
         {
-            /* Back from ESP SDR (exit combo, B hold, reset or power cycle): reopen THE BEAST. */
+            /* Back from ESP SDR (exit combo, B hold, reset or power cycle): reopen THE TRICK. */
             s_returned_from_sdr = true;
             s_returned_from_game = false;
             (void)poom_secrets_erase_key(POOM_BOOT_POLICY_KEY_RET_BEAST);
@@ -777,7 +777,7 @@ esp_err_t poom_boot_policy_boot_sdr(void)
         return err;
     }
 
-    /* The next POOM boot reopens THE BEAST, however the SDR session ends. */
+    /* The next POOM boot reopens THE TRICK, however the SDR session ends. */
     (void)poom_secrets_set_u32(POOM_BOOT_POLICY_KEY_RET_BEAST, 1U);
 
     /* LEFT + A + B for 2 s returns to POOM, exactly as in games. */

@@ -5,6 +5,7 @@
 #define POOM_IMU_STREAM_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /**
  * @file poom_imu_stream.h
@@ -48,5 +49,12 @@ bool poom_imu_stream_init_gestures(void);
  * @return false if no new data is available or argument is invalid.
  */
 bool poom_imu_stream_read_data(poom_imu_data_t* out);
+
+/** Starts the sensor's built-in step counter from zero. Call after an init function, which turns
+ * it off again. */
+bool poom_imu_stream_steps_start(void);
+
+/** Reads the built-in step counter. */
+bool poom_imu_stream_steps_read(uint16_t* out);
 
 #endif /* POOM_IMU_STREAM_H */

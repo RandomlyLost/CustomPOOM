@@ -77,8 +77,8 @@ straight from this folder: `python3 run.py`.
 
 ## Use it
 
-1. On the POOM: **THE BEAST > ESP SDR**, press **A**. The screen shows
-   "THE BEAST: ESP SDR".
+1. On the POOM: **THE TRICK > ESP SDR**, press **A**. The screen shows
+   "THE TRICK: ESP SDR".
 2. Plug the POOM into the computer with a USB-C data cable.
 3. Open POOM SDR Viewer. The POOM's port is picked automatically (it's listed
    as "POOM / ESP32 USB"). Press **Connect**.

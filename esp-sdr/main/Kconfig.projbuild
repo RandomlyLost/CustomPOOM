@@ -56,10 +56,10 @@ menu "ESP-SDR transport"
 
 endmenu
 
-menu "POOM launcher (THE BEAST)"
+menu "POOM launcher (THE TRICK)"
 
     config ESP_SDR_POOM_BEAST
-        bool "Build as THE BEAST > ESP SDR for the POOM ESP32-C5"
+        bool "Build as THE TRICK > ESP SDR for the POOM ESP32-C5"
         depends on IDF_TARGET_ESP32C5
         default n
         help

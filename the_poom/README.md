@@ -59,7 +59,7 @@ The firmware is split into two main layers:
 - `applications/poom_app_pack/`
   Main on-device app pack used by the OLED UI.
 
-The current launcher groups apps into five user-facing families:
+The current launcher groups apps into six user-facing families:
 
 - `THE BEAST`
   Wireless and RF tools such as passive detectors, packet capture, network diagnostics, and authorized lab tests.
@@ -69,6 +69,8 @@ The current launcher groups apps into five user-facing families:
   Game-slot management and controller-style experiences such as BLE keyboard and Wii-related flows.
 - `THE MAKER`
   Development tools such as sensor plotting, drone tools, Lua, I2C, and Edge AI.
+- `THE TRICK`
+  ESP SDR, a step-counted Wi-Fi map, a direction-finding radar, and a Wi-Fi sensing heartbeat sensor.
 - `SETTINGS`
   Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
 
@@ -164,6 +166,18 @@ commented out in the menu source are intentionally not listed. The current
 | `I2C` | Scans the I2C bus and lists responding device addresses. |
 | `LUA` | Selects and runs Lua scripts, normally from the SD card. |
 | `EDGE AI` | Runs the configured Edge Impulse model and displays its inference results. |
+
+#### THE TRICK
+
+See [docs/THE_TRICK.md](docs/THE_TRICK.md).
+
+| Application | What it does |
+| --- | --- |
+| `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
+| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
+| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
+| `LED PAINT` | Per-LED control of the nine WS2812 LEDs: on/off and red/green/blue for each. |
+| `HEARTBEAT SENSOR` | Feels movement through Wi-Fi sensing, with rough zones when several senders are placed; optional HLK-LD2450 radar. |
 
 #### SETTINGS
 

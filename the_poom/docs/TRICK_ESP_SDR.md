@@ -1,6 +1,6 @@
-# THE BEAST > ESP SDR
+# THE TRICK > ESP SDR
 
-`ESP SDR` is the first entry under THE BEAST. It starts
+`ESP SDR` is the first entry under THE TRICK. It starts
 [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), which turns the ESP32-C5 radio
 into a receive-only SDR that streams to a computer over USB.
 
@@ -22,7 +22,7 @@ own image and POOM's image is unchanged apart from the launcher entry.
   one-shot, so any reset or power cycle returns to POOM.
 - In ESP-SDR, holding **B** for 1 s returns to POOM. **LEFT + A + B** for 2 s
   (the games' exit combo) also works.
-- After an ESP SDR session POOM reopens THE BEAST.
+- After an ESP SDR session POOM reopens THE TRICK.
 - `poom_boot_policy` never reports the ESP-SDR image as a game.
 - If a game replaced ESP-SDR in `ota_1`, `ESP SDR` offers to reinstall it from
   `/sdcard/apps/ESP_SDR.bin`.

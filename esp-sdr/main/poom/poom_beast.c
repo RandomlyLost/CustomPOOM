@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// POOM integration for ESP-SDR ("THE BEAST > ESP SDR"). See poom_beast.h.
+// POOM integration for ESP-SDR ("THE TRICK > ESP SDR"). See poom_beast.h.
 
 #include "poom_beast.h"
 
@@ -150,7 +150,7 @@ static void oled_screen(const char *const lines[8]) {
 }
 
 static const char *const s_running_screen[8] = {
-    "  THE BEAST: ESP SDR ",
+    "  THE TRICK: ESP SDR ",
     "",
     "Plug USB into a",
     "computer, then open",
@@ -161,7 +161,7 @@ static const char *const s_running_screen[8] = {
 };
 
 static const char *const s_leaving_screen[8] = {
-    "  THE BEAST: ESP SDR ",
+    "  THE TRICK: ESP SDR ",
     "",
     "",
     "  Back to POOM...",

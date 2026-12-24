@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// POOM integration for ESP-SDR ("THE BEAST > ESP SDR").
+// POOM integration for ESP-SDR ("THE TRICK > ESP SDR").
 //
 // When CONFIG_ESP_SDR_POOM_BEAST is set, this firmware is built to run from the
 // POOM launcher's ota_1 slot on the POOM ESP32-C5 board:
