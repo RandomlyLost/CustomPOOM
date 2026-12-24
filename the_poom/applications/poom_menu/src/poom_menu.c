@@ -1158,6 +1158,8 @@ static void action_trick_heartbeat_(void)
 
 static void action_trick_leds_(void)
 {
+    detach_menu_();
+    vTaskDelay(pdMS_TO_TICKS(180U));
     menu_trick_leds_show();
 }
 

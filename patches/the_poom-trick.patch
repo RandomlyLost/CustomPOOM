@@ -4209,7 +4209,7 @@ index 0000000..d83e3da
 +  };
 +}
 diff --git a/applications/poom_menu/src/poom_menu.c b/applications/poom_menu/src/poom_menu.c
-index c477e72..4537c90 100644
+index c477e72..1a28be9 100644
 --- a/applications/poom_menu/src/poom_menu.c
 +++ b/applications/poom_menu/src/poom_menu.c
 @@ -60,6 +60,7 @@
@@ -4243,7 +4243,7 @@ index c477e72..4537c90 100644
  static volatile uint8_t s_flash_timer = 0;
  
  static volatile uint8_t s_sub_mode = 0;
-@@ -1117,6 +1124,53 @@ static void action_scanner_core_(void)
+@@ -1117,6 +1124,55 @@ static void action_scanner_core_(void)
      menu_scanner_core_show();
  }
  
@@ -4281,6 +4281,8 @@ index c477e72..4537c90 100644
 +
 +static void action_trick_leds_(void)
 +{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
 +    menu_trick_leds_show();
 +}
 +
@@ -4297,7 +4299,7 @@ index c477e72..4537c90 100644
  /** Opens the live Wi-Fi channel spectrum instrument. */
  static void action_spectrum_(void)
  {
-@@ -1367,6 +1421,17 @@ static const poom_menu_item_t s_apps_maker[] = {
+@@ -1367,6 +1423,17 @@ static const poom_menu_item_t s_apps_maker[] = {
      {"EDGE AI", action_edge_ai_},
  };
  
@@ -4315,7 +4317,7 @@ index c477e72..4537c90 100644
  static const poom_menu_item_t s_apps_settings[] = {
      {s_btn_sound_label, action_btn_sound_toggle_},
      {"DFU", action_dfu_},
-@@ -1390,16 +1455,17 @@ static const poom_menu_submenu_t s_submenus[] = {
+@@ -1390,16 +1457,17 @@ static const poom_menu_submenu_t s_submenus[] = {
      {.header = "THE ZEN", .items = s_apps_zen, .count = (uint8_t)(sizeof(s_apps_zen) / sizeof(s_apps_zen[0]))},
      {.header = "THE GAMER", .items = s_apps_gamer, .count = (uint8_t)(sizeof(s_apps_gamer) / sizeof(s_apps_gamer[0]))},
      {.header = "THE MAKER", .items = s_apps_maker, .count = (uint8_t)(sizeof(s_apps_maker) / sizeof(s_apps_maker[0]))},
@@ -4335,7 +4337,7 @@ index c477e72..4537c90 100644
  
  static void menu_order_defaults_(uint8_t mode)
  {
-@@ -1761,12 +1827,16 @@ static void render_sleep_time_(void)
+@@ -1761,12 +1829,16 @@ static void render_sleep_time_(void)
  
  static void render_reorder_picker_(void)
  {
@@ -4355,7 +4357,7 @@ index c477e72..4537c90 100644
          const bool selected = (i == s_reorder_pick);
          if (selected) poom_arduboy_fill_rect(0, (int16_t)(y - 1), 128, POOM_MENU_SUB_HILITE_H, WHITE);
          draw_text_(2, y, categories[i], selected ? BLACK : WHITE, selected ? WHITE : BLACK);
-@@ -1978,8 +2048,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -1978,8 +2050,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
      if (s_screen == POOM_MENU_SCREEN_REORDER_PICK)
      {
          if (ev.button == BUTTON_B) { s_screen = POOM_MENU_SCREEN_SUBMENU; return; }
@@ -4366,7 +4368,7 @@ index c477e72..4537c90 100644
          else if (ev.button == BUTTON_A)
          {
              s_sub_mode = s_reorder_pick;
-@@ -2025,11 +2095,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2025,11 +2097,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -4381,7 +4383,7 @@ index c477e72..4537c90 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2061,11 +2131,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2061,11 +2133,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -4396,7 +4398,7 @@ index c477e72..4537c90 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2168,6 +2238,12 @@ void app_poom_menu_principal(void)
+@@ -2168,6 +2240,12 @@ void app_poom_menu_principal(void)
          s_mode_index = POOM_MENU_MODE_GAMER;
          enter_submenu_();
      }
