@@ -27,8 +27,11 @@ void menu_trick_heartbeat_show(void);
 /** Pick each of the nine LEDs on or off and set its red, green and blue. */
 void menu_trick_leds_show(void);
 
-/** Lights LEDs 1-6 white; UP/DOWN change brightness in 10%% steps. */
+/** Lights LEDs 1-6 white; UP/DOWN change brightness in 10% steps. */
 void menu_trick_flashlight_show(void);
+
+/** The same light in red, with its own saved brightness. */
+void menu_trick_nightlight_show(void);
 
 /** Lists remembered addresses; mute the alert for known ones or forget them all. */
 void menu_trick_seen_show(void);

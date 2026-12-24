@@ -154,6 +154,9 @@ static void leds_task_(void *arg)
     if(s->strip_ok) ws2812_set_brightness(&s->strip, LEDS_BRIGHTNESS);
     apply_(s);
 
+    /* Send the pattern once more after the first tick: an update sent while the
+     * screen is still opening can land one LED off, later ones do not. */
+    bool resend = true;
     while(running)
     {
         draw_(s);
@@ -185,7 +188,8 @@ static void leds_task_(void *arg)
             }
             default: break;
         }
-        if(changed) apply_(s);
+        if(changed || resend) apply_(s);
+        resend = false;
     }
 
     save_(s);

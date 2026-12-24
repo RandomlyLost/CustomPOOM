@@ -1170,6 +1170,14 @@ static void action_trick_flashlight_(void)
     menu_trick_flashlight_show();
 }
 
+/** Red light on LEDs 1-6. */
+static void action_trick_nightlight_(void)
+{
+    detach_menu_();
+    vTaskDelay(pdMS_TO_TICKS(180U));
+    menu_trick_nightlight_show();
+}
+
 #if TRICK_SEEN_ENABLED
 /** Lists the addresses the radar remembers. */
 static void action_trick_seen_(void)
@@ -1437,6 +1445,7 @@ static const poom_menu_item_t s_apps_trick[] = {
     {"HEARTBEAT SENSOR", action_trick_heartbeat_},
     {"LED PAINT", action_trick_leds_},
     {"FLASHLIGHT", action_trick_flashlight_},
+    {"NIGHTLIGHT", action_trick_nightlight_},
 #if TRICK_SEEN_ENABLED
     {"SEEN BEFORE", action_trick_seen_},
 #endif
