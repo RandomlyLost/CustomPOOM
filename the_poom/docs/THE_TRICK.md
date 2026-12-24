@@ -96,6 +96,27 @@ press RIGHT (FORGET).
 Without a radar, A starts a demo with invented blips. It is marked DEMO and NOT
 REAL the whole time.
 
+## LED PAINT
+
+Sets the nine LEDs one at a time, for finer control than SETTINGS > LED RGB (which
+sets the whole strip to one colour).
+
+The top row shows the nine LEDs: filled means on, an outline means off, and a line
+marks the one you are editing. Below it are the chosen LED and its red, green and
+blue (0 to 255).
+
+| Button | Action |
+| --- | --- |
+| UP / DOWN | Move between the rows: LED, RED, GREEN, BLUE |
+| LEFT / RIGHT | On the LED row, choose which LED; on a colour row, change that value |
+| A | Turn the chosen LED on or off |
+| B | Save and go back |
+
+Setting a colour turns that LED on. The pattern is saved and comes back the next
+time you open LED PAINT. The rest of the time the menu runs its own colour cycle on
+the LEDs, so the pattern shows while this screen is open and not after you leave.
+The colours are shown at half brightness.
+
 ## WIFI MAP
 
 1. Hold still for a moment, then walk with the POOM pointing where you walk.

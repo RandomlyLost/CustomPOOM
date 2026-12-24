@@ -1156,6 +1156,11 @@ static void action_trick_heartbeat_(void)
     menu_trick_heartbeat_show();
 }
 
+static void action_trick_leds_(void)
+{
+    menu_trick_leds_show();
+}
+
 #if TRICK_SEEN_ENABLED
 /** Lists the addresses the radar remembers. */
 static void action_trick_seen_(void)
@@ -1421,6 +1426,7 @@ static const poom_menu_item_t s_apps_trick[] = {
     {"WIFI MAP", action_trick_map_},
     {"RADAR", action_trick_radar_},
     {"HEARTBEAT SENSOR", action_trick_heartbeat_},
+    {"LED PAINT", action_trick_leds_},
 #if TRICK_SEEN_ENABLED
     {"SEEN BEFORE", action_trick_seen_},
 #endif

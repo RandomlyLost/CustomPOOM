@@ -24,6 +24,9 @@ void menu_trick_radar_show(void);
 /** Feels movement through Wi-Fi (CSI) and names the disturbed path; optional HLK-LD2450 radar screen. */
 void menu_trick_heartbeat_show(void);
 
+/** Pick each of the nine LEDs on or off and set its red, green and blue. */
+void menu_trick_leds_show(void);
+
 /** Lists remembered addresses; mute the alert for known ones or forget them all. */
 void menu_trick_seen_show(void);
 
