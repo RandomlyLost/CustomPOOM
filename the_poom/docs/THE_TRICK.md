@@ -130,6 +130,11 @@ The brightness is saved and comes back next time. Like LED PAINT, the light show
 while this screen is open; the menu's own LED colour cycle takes over after you
 leave.
 
+## NIGHTLIGHT
+
+The same as FLASHLIGHT, with the same buttons, but LEDs 1 to 6 are red. It keeps
+its own brightness, so changing one light does not change the other.
+
 ## WIFI MAP
 
 1. Hold still for a moment, then walk with the POOM pointing where you walk.

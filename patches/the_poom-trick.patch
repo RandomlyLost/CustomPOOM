@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 4e18bc8..e181277 100644
+index 4e18bc8..8e032f8 100644
 --- a/README.md
 +++ b/README.md
 @@ -59,7 +59,7 @@ The firmware is split into two main layers:
@@ -20,7 +20,7 @@ index 4e18bc8..e181277 100644
  - `SETTINGS`
    Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
  
-@@ -165,6 +167,19 @@ commented out in the menu source are intentionally not listed. The current
+@@ -165,6 +167,20 @@ commented out in the menu source are intentionally not listed. The current
  | `LUA` | Selects and runs Lua scripts, normally from the SD card. |
  | `EDGE AI` | Runs the configured Edge Impulse model and displays its inference results. |
  
@@ -34,17 +34,18 @@ index 4e18bc8..e181277 100644
 +| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
 +| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
 +| `LED PAINT` | Per-LED control of the nine WS2812 LEDs: on/off and red/green/blue for each. |
-+| `FLASHLIGHT` | Lights LEDs 1-6 white; UP/DOWN set brightness in 10%% steps. |
++| `FLASHLIGHT` | Lights LEDs 1-6 white; UP/DOWN set brightness in 10% steps. |
++| `NIGHTLIGHT` | The same as `FLASHLIGHT`, but red, with its own saved brightness. |
 +| `HEARTBEAT SENSOR` | Feels movement through Wi-Fi sensing, with rough zones when several senders are placed; optional HLK-LD2450 radar. |
 +
  #### SETTINGS
  
  | Application | What it does |
 diff --git a/applications/poom_app_pack/README.md b/applications/poom_app_pack/README.md
-index ba438fb..e3cee67 100644
+index ba438fb..9d2edd3 100644
 --- a/applications/poom_app_pack/README.md
 +++ b/applications/poom_app_pack/README.md
-@@ -80,6 +80,17 @@ The following tables follow the `s_apps_*` list order in
+@@ -80,6 +80,18 @@ The following tables follow the `s_apps_*` list order in
  | `LUA` | Selects and runs `.lua` scripts from SD. The initial path is `/sdcard/main.lua`. | [menu_lua.c](src/menu_lua.c) |
  | `EDGE AI` | Runs the Edge Impulse integration and shows embedded-model status and results. | [menu_edge_impulse.c](src/menu_edge_impulse.c) |
  
@@ -56,13 +57,14 @@ index ba438fb..e3cee67 100644
 +| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 +| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
 +| `LED PAINT` | Per-LED on/off and RGB for the nine WS2812 LEDs. See [menu_trick_leds.c](src/menu_trick_leds.c). |
-+| `FLASHLIGHT` | LEDs 1-6 white, UP/DOWN brightness in 10%% steps. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
++| `FLASHLIGHT` | LEDs 1-6 white, UP/DOWN brightness in 10% steps. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
++| `NIGHTLIGHT` | The same light in red, with its own saved brightness. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
 +| `HEARTBEAT SENSOR` | Feels movement through Wi-Fi CSI, with rough zones from several senders; optional HLK-LD2450 radar. See [menu_trick_heartbeat.c](src/menu_trick_heartbeat.c). |
 +
  ### SETTINGS — Configuration and files
  
  | Menu option | Function | Screen |
-@@ -123,7 +134,7 @@ Each app:
+@@ -123,7 +135,7 @@ Each app:
  
  ## Purpose
  
@@ -71,7 +73,7 @@ index ba438fb..e3cee67 100644
  - Offer a consistent, small-screen UI pattern (list selection, status screens, simple editors)
  - Encapsulate subsystem lifecycles so apps can be started and stopped safely
  
-@@ -233,7 +244,7 @@ applications/poom_app_pack/
+@@ -233,7 +245,7 @@ applications/poom_app_pack/
  
  ## Menu Structure
  
@@ -80,7 +82,7 @@ index ba438fb..e3cee67 100644
  The tables above preserve menu order and describe conditional entries.
  
  ```mermaid
-@@ -242,6 +253,7 @@ graph TD
+@@ -242,6 +254,7 @@ graph TD
      A --> C[THE ZEN]
      A --> D[THE GAMER]
      A --> E[THE MAKER]
@@ -88,7 +90,7 @@ index ba438fb..e3cee67 100644
      A --> F[SETTINGS]
  
      B --> B1[DEAUTH]
-@@ -266,6 +278,11 @@ graph TD
+@@ -266,6 +279,11 @@ graph TD
      B --> B18[OPENTHREAD CLI - conditional]
      B --> B19[CLI ZIGBEE - conditional]
  
@@ -100,7 +102,7 @@ index ba438fb..e3cee67 100644
      C --> C1[MIDI]
      C --> C2[CONTROL]
      C --> C3[NFC]
-@@ -630,6 +647,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
+@@ -630,6 +648,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
    - **THE ZEN**: Creative and control applications
    - **THE GAMER**: Gaming and controller applications
    - **THE MAKER**: Development and prototyping tools
@@ -144,10 +146,10 @@ index 0000000..3d1ddeb
 +#endif /* MENU_BEAST_SDR_H */
 diff --git a/applications/poom_app_pack/include/menu_trick.h b/applications/poom_app_pack/include/menu_trick.h
 new file mode 100644
-index 0000000..a78ed60
+index 0000000..d7b5703
 --- /dev/null
 +++ b/applications/poom_app_pack/include/menu_trick.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,43 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -177,8 +179,11 @@ index 0000000..a78ed60
 +/** Pick each of the nine LEDs on or off and set its red, green and blue. */
 +void menu_trick_leds_show(void);
 +
-+/** Lights LEDs 1-6 white; UP/DOWN change brightness in 10%% steps. */
++/** Lights LEDs 1-6 white; UP/DOWN change brightness in 10% steps. */
 +void menu_trick_flashlight_show(void);
++
++/** The same light in red, with its own saved brightness. */
++void menu_trick_nightlight_show(void);
 +
 +/** Lists remembered addresses; mute the alert for known ones or forget them all. */
 +void menu_trick_seen_show(void);
@@ -935,20 +940,21 @@ index 0000000..dae0f90
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_flashlight.c b/applications/poom_app_pack/src/menu_trick_flashlight.c
 new file mode 100644
-index 0000000..bcb83a3
+index 0000000..316b404
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_flashlight.c
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,147 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
 +/*
-+ * THE TRICK > FLASHLIGHT
++ * THE TRICK > FLASHLIGHT and NIGHTLIGHT
 + *
-+ * Lights LEDs 1 to 6 white. UP and DOWN change the brightness in steps of 10%. LEDs 7 to 9 stay off.
++ * Lights LEDs 1 to 6, white for the flashlight and red for the nightlight. UP and DOWN change the
++ * brightness in steps of 10%. LEDs 7 to 9 stay off.
 + *
 + * The menu runs its own colour cycle on the LEDs when no app is open, so the light is on while this
-+ * screen is open and the cycle takes back over on exit. The brightness is saved and comes back.
++ * screen is open and the cycle takes back over on exit. Each light saves its own brightness.
 + */
 +
 +#include "menu_trick.h"
@@ -966,13 +972,21 @@ index 0000000..bcb83a3
 +
 +#include "bsp_pong.h"
 +
-+#define FL_TITLE      "FLASHLIGHT"
-+#define FL_KEY        "trick_flash"
-+#define FL_WHITE_LEDS (6)                 /* LEDs 1..6 */
++#define FL_LIT_LEDS   (6)                 /* LEDs 1..6 */
 +#define FL_RESOLUTION (10 * 1000 * 1000)
 +#define FL_STEP       (10)                /* percent */
 +#define FL_DEFAULT    (60)                /* percent */
 +#define FL_TICK_MS    (80U)
++
++typedef struct
++{
++    const char *title;
++    const char *key;   /* where the brightness is saved */
++    uint8_t r, g, b;
++} light_t;
++
++static const light_t s_flashlight = {"FLASHLIGHT", "trick_flash", 255U, 255U, 255U};
++static const light_t s_nightlight = {"NIGHTLIGHT", "trick_night", 255U, 0U, 0U};
 +
 +static uint8_t pct_to_u8_(int pct)
 +{
@@ -981,19 +995,19 @@ index 0000000..bcb83a3
 +    return (uint8_t)((pct * 255 + 50) / 100);
 +}
 +
-+static void apply_(ws2812_strip_t *strip, bool ok, int pct)
++static void apply_(const light_t *light, ws2812_strip_t *strip, bool ok, int pct)
 +{
 +    if(!ok) return;
 +    ws2812_set_brightness(strip, pct_to_u8_(pct));
 +    for(int i = 0; i < PIN_NUM_LEDS; ++i)
 +    {
-+        if(i < FL_WHITE_LEDS) ws2812_set_pixel(strip, i, 255U, 255U, 255U, 0U);
++        if(i < FL_LIT_LEDS) ws2812_set_pixel(strip, i, light->r, light->g, light->b, 0U);
 +        else ws2812_set_pixel(strip, i, 0U, 0U, 0U, 0U);
 +    }
 +    (void)ws2812_show(strip);
 +}
 +
-+static void draw_(int pct)
++static void draw_(const light_t *light, int pct)
 +{
 +    char line[20];
 +
@@ -1002,7 +1016,7 @@ index 0000000..bcb83a3
 +    {
 +        const int16_t x = (int16_t)(5 + (i * 13));
 +        const int16_t y = (int16_t)(12 + TRICK_UI_LIFT);
-+        if(i < FL_WHITE_LEDS) poom_arduboy_fill_rect(x, y, 10, 10, WHITE);
++        if(i < FL_LIT_LEDS) poom_arduboy_fill_rect(x, y, 10, 10, WHITE);
 +        else poom_arduboy_draw_rect(x, y, 10, 10, WHITE);
 +    }
 +    (void)snprintf(line, sizeof(line), "BRIGHTNESS %d%%", pct);
@@ -1010,39 +1024,42 @@ index 0000000..bcb83a3
 +    poom_arduboy_draw_rect(4, (int16_t)(40 + TRICK_UI_LIFT), 104, 8, WHITE);
 +    poom_arduboy_fill_rect(5, (int16_t)(41 + TRICK_UI_LIFT), (int16_t)((pct * 102) / 100), 6, WHITE);
 +
-+    trick_ui_finish(FL_TITLE, NULL, "BRIGHT", NULL, NULL, "BACK");
++    trick_ui_finish(light->title, NULL, "BRIGHT", NULL, NULL, "BACK");
 +}
 +
-+static void flashlight_task_(void *arg)
++static void run_(const light_t *light)
 +{
 +    ws2812_strip_t strip;
 +    uint32_t stored = 0U;
 +    int pct = FL_DEFAULT;
 +    bool ok, running = true;
-+    (void)arg;
 +
-+    if(poom_secrets_get_u32(FL_KEY, &stored) == ESP_OK && stored <= 100U) pct = (int)stored;
++    if(poom_secrets_get_u32(light->key, &stored) == ESP_OK && stored <= 100U) pct = (int)stored;
 +
 +    (void)poom_led_rainbow_deinit();
 +    ok = ws2812_init(&strip, PIN_NUM_WS2812, PIN_NUM_LEDS, false, FL_RESOLUTION) == ESP_OK;
-+    apply_(&strip, ok, pct);
++    apply_(light, &strip, ok, pct);
 +
++    /* Send the pattern once more after the first tick: an update sent while the
++     * screen is still opening can land one LED off, later ones do not. */
++    bool resend = true;
 +    while(running)
 +    {
-+        draw_(pct);
++        draw_(light, pct);
 +        const uint8_t button = trick_ui_button(FL_TICK_MS);
 +        int next = pct;
 +        if(button == BUTTON_B) running = false;
 +        else if(button == BUTTON_UP) next = (pct + FL_STEP > 100) ? 100 : pct + FL_STEP;
 +        else if(button == BUTTON_DOWN) next = (pct - FL_STEP < 0) ? 0 : pct - FL_STEP;
-+        if(next != pct)
++        if((next != pct) || resend)
 +        {
 +            pct = next;
-+            apply_(&strip, ok, pct);
++            resend = false;
++            apply_(light, &strip, ok, pct);
 +        }
 +    }
 +
-+    (void)poom_secrets_set_u32(FL_KEY, (uint32_t)pct);
++    (void)poom_secrets_set_u32(light->key, (uint32_t)pct);
 +    if(ok)
 +    {
 +        ws2812_clear(&strip);
@@ -1053,9 +1070,26 @@ index 0000000..bcb83a3
 +    trick_ui_leave();
 +}
 +
++static void flashlight_task_(void *arg)
++{
++    (void)arg;
++    run_(&s_flashlight);
++}
++
++static void nightlight_task_(void *arg)
++{
++    (void)arg;
++    run_(&s_nightlight);
++}
++
 +void menu_trick_flashlight_show(void)
 +{
 +    trick_ui_launch(flashlight_task_, "trick_flashlight");
++}
++
++void menu_trick_nightlight_show(void)
++{
++    trick_ui_launch(nightlight_task_, "trick_nightlight");
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_heartbeat.c b/applications/poom_app_pack/src/menu_trick_heartbeat.c
 new file mode 100644
@@ -1575,10 +1609,10 @@ index 0000000..58f811a
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_leds.c b/applications/poom_app_pack/src/menu_trick_leds.c
 new file mode 100644
-index 0000000..4383e35
+index 0000000..ef80def
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_leds.c
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,210 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -1735,6 +1769,9 @@ index 0000000..4383e35
 +    if(s->strip_ok) ws2812_set_brightness(&s->strip, LEDS_BRIGHTNESS);
 +    apply_(s);
 +
++    /* Send the pattern once more after the first tick: an update sent while the
++     * screen is still opening can land one LED off, later ones do not. */
++    bool resend = true;
 +    while(running)
 +    {
 +        draw_(s);
@@ -1766,7 +1803,8 @@ index 0000000..4383e35
 +            }
 +            default: break;
 +        }
-+        if(changed) apply_(s);
++        if(changed || resend) apply_(s);
++        resend = false;
 +    }
 +
 +    save_(s);
@@ -4338,7 +4376,7 @@ index 0000000..d83e3da
 +  };
 +}
 diff --git a/applications/poom_menu/src/poom_menu.c b/applications/poom_menu/src/poom_menu.c
-index c477e72..5a27924 100644
+index c477e72..729a1b0 100644
 --- a/applications/poom_menu/src/poom_menu.c
 +++ b/applications/poom_menu/src/poom_menu.c
 @@ -60,6 +60,7 @@
@@ -4372,7 +4410,7 @@ index c477e72..5a27924 100644
  static volatile uint8_t s_flash_timer = 0;
  
  static volatile uint8_t s_sub_mode = 0;
-@@ -1117,6 +1124,62 @@ static void action_scanner_core_(void)
+@@ -1117,6 +1124,70 @@ static void action_scanner_core_(void)
      menu_scanner_core_show();
  }
  
@@ -4422,6 +4460,14 @@ index c477e72..5a27924 100644
 +    menu_trick_flashlight_show();
 +}
 +
++/** Red light on LEDs 1-6. */
++static void action_trick_nightlight_(void)
++{
++    detach_menu_();
++    vTaskDelay(pdMS_TO_TICKS(180U));
++    menu_trick_nightlight_show();
++}
++
 +#if TRICK_SEEN_ENABLED
 +/** Lists the addresses the radar remembers. */
 +static void action_trick_seen_(void)
@@ -4435,7 +4481,7 @@ index c477e72..5a27924 100644
  /** Opens the live Wi-Fi channel spectrum instrument. */
  static void action_spectrum_(void)
  {
-@@ -1367,6 +1430,18 @@ static const poom_menu_item_t s_apps_maker[] = {
+@@ -1367,6 +1438,19 @@ static const poom_menu_item_t s_apps_maker[] = {
      {"EDGE AI", action_edge_ai_},
  };
  
@@ -4446,6 +4492,7 @@ index c477e72..5a27924 100644
 +    {"HEARTBEAT SENSOR", action_trick_heartbeat_},
 +    {"LED PAINT", action_trick_leds_},
 +    {"FLASHLIGHT", action_trick_flashlight_},
++    {"NIGHTLIGHT", action_trick_nightlight_},
 +#if TRICK_SEEN_ENABLED
 +    {"SEEN BEFORE", action_trick_seen_},
 +#endif
@@ -4454,7 +4501,7 @@ index c477e72..5a27924 100644
  static const poom_menu_item_t s_apps_settings[] = {
      {s_btn_sound_label, action_btn_sound_toggle_},
      {"DFU", action_dfu_},
-@@ -1390,16 +1465,17 @@ static const poom_menu_submenu_t s_submenus[] = {
+@@ -1390,16 +1474,17 @@ static const poom_menu_submenu_t s_submenus[] = {
      {.header = "THE ZEN", .items = s_apps_zen, .count = (uint8_t)(sizeof(s_apps_zen) / sizeof(s_apps_zen[0]))},
      {.header = "THE GAMER", .items = s_apps_gamer, .count = (uint8_t)(sizeof(s_apps_gamer) / sizeof(s_apps_gamer[0]))},
      {.header = "THE MAKER", .items = s_apps_maker, .count = (uint8_t)(sizeof(s_apps_maker) / sizeof(s_apps_maker[0]))},
@@ -4474,7 +4521,7 @@ index c477e72..5a27924 100644
  
  static void menu_order_defaults_(uint8_t mode)
  {
-@@ -1761,12 +1837,16 @@ static void render_sleep_time_(void)
+@@ -1761,12 +1846,16 @@ static void render_sleep_time_(void)
  
  static void render_reorder_picker_(void)
  {
@@ -4494,7 +4541,7 @@ index c477e72..5a27924 100644
          const bool selected = (i == s_reorder_pick);
          if (selected) poom_arduboy_fill_rect(0, (int16_t)(y - 1), 128, POOM_MENU_SUB_HILITE_H, WHITE);
          draw_text_(2, y, categories[i], selected ? BLACK : WHITE, selected ? WHITE : BLACK);
-@@ -1978,8 +2058,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -1978,8 +2067,8 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
      if (s_screen == POOM_MENU_SCREEN_REORDER_PICK)
      {
          if (ev.button == BUTTON_B) { s_screen = POOM_MENU_SCREEN_SUBMENU; return; }
@@ -4505,7 +4552,7 @@ index c477e72..5a27924 100644
          else if (ev.button == BUTTON_A)
          {
              s_sub_mode = s_reorder_pick;
-@@ -2025,11 +2105,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2025,11 +2114,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -4520,7 +4567,7 @@ index c477e72..5a27924 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2061,11 +2141,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
+@@ -2061,11 +2150,11 @@ static void on_button_any_(const poom_sbus_msg_t *msg, void *user)
              s_reordering = false;
              if (s_reorder_from_settings) {
                  s_reorder_from_settings = false;
@@ -4535,7 +4582,7 @@ index c477e72..5a27924 100644
                  }
                  s_sub_scroll = 0;
              }
-@@ -2168,6 +2248,12 @@ void app_poom_menu_principal(void)
+@@ -2168,6 +2257,12 @@ void app_poom_menu_principal(void)
          s_mode_index = POOM_MENU_MODE_GAMER;
          enter_submenu_();
      }
@@ -4591,10 +4638,10 @@ index a4c701e..e285f9a 100644
      }
 diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
 new file mode 100644
-index 0000000..e8a0268
+index 0000000..5139844
 --- /dev/null
 +++ b/docs/THE_TRICK.md
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,164 @@
 +# THE TRICK
 +
 +ESP SDR has its own page: [TRICK_ESP_SDR.md](TRICK_ESP_SDR.md).
@@ -4727,6 +4774,11 @@ index 0000000..e8a0268
 +while this screen is open; the menu's own LED colour cycle takes over after you
 +leave.
 +
++## NIGHTLIGHT
++
++The same as FLASHLIGHT, with the same buttons, but LEDs 1 to 6 are red. It keeps
++its own brightness, so changing one light does not change the other.
++
 +## WIFI MAP
 +
 +1. Hold still for a moment, then walk with the POOM pointing where you walk.
@@ -4804,6 +4856,39 @@ index 0000000..cccb6d1
 +`sdkconfig.esp32c5.release` recreates the release overlay that
 +`tools/build_c5.ps1` and `docs/BUILD_C5.md` refer to (size optimization, DIO
 +80 MHz, 8 MB).
+diff --git a/drivers/ws2812/ws2812.c b/drivers/ws2812/ws2812.c
+index c297168..edaf418 100644
+--- a/drivers/ws2812/ws2812.c
++++ b/drivers/ws2812/ws2812.c
+@@ -5,6 +5,7 @@
+ #include <stdlib.h>
+ 
+ #include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
+ #include "esp_check.h"
+ #include "soc/soc_caps.h"
+ #include "ws2812.h"
+@@ -37,6 +38,7 @@ static const char *TAG = "ws2812";
+ #define WS2812_T1L_US                         (0.35f)
+ #define WS2812_RESET_US                       (80.0f)
+ #define WS2812_US_PER_SECOND                  (1000000.0f)
++#define WS2812_INIT_LATCH_MS                  (2U)
+ 
+ /**
+  * @brief Timing values in RMT ticks.
+@@ -327,6 +329,12 @@ esp_err_t ws2812_init(ws2812_strip_t *s, int gpio_num, int led_count, bool is_rg
+         return err;
+     }
+ 
++    /* The first frame after taking the pin can reach the LEDs shifted (seen on a
++     * real POOM: LED 7 lit instead of LED 1). Spend that frame on a dark one and
++     * let it latch, so the caller's first frame starts at LED 1. */
++    (void)ws2812_show(s);
++    vTaskDelay(pdMS_TO_TICKS(WS2812_INIT_LATCH_MS) + 1U);
++
+     return ESP_OK;
+ }
+ 
 diff --git a/modules/poom_boot_policy/include/poom_boot_policy.h b/modules/poom_boot_policy/include/poom_boot_policy.h
 index 9e13296..5834855 100644
 --- a/modules/poom_boot_policy/include/poom_boot_policy.h
