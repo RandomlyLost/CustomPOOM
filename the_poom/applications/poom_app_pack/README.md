@@ -88,6 +88,7 @@ The following tables follow the `s_apps_*` list order in
 | `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
 | `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
 | `LED PAINT` | Per-LED on/off and RGB for the nine WS2812 LEDs. See [menu_trick_leds.c](src/menu_trick_leds.c). |
+| `FLASHLIGHT` | LEDs 1-6 white, UP/DOWN brightness in 10%% steps. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
 | `HEARTBEAT SENSOR` | Feels movement through Wi-Fi CSI, with rough zones from several senders; optional HLK-LD2450 radar. See [menu_trick_heartbeat.c](src/menu_trick_heartbeat.c). |
 
 ### SETTINGS — Configuration and files

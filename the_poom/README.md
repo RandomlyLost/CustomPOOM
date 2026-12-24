@@ -177,6 +177,7 @@ See [docs/THE_TRICK.md](docs/THE_TRICK.md).
 | `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
 | `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
 | `LED PAINT` | Per-LED control of the nine WS2812 LEDs: on/off and red/green/blue for each. |
+| `FLASHLIGHT` | Lights LEDs 1-6 white; UP/DOWN set brightness in 10%% steps. |
 | `HEARTBEAT SENSOR` | Feels movement through Wi-Fi sensing, with rough zones when several senders are placed; optional HLK-LD2450 radar. |
 
 #### SETTINGS

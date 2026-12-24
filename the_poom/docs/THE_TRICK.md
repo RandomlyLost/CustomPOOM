@@ -117,6 +117,19 @@ time you open LED PAINT. The rest of the time the menu runs its own colour cycle
 the LEDs, so the pattern shows while this screen is open and not after you leave.
 The colours are shown at half brightness.
 
+## FLASHLIGHT
+
+Lights the first six LEDs (1 to 6) white as a torch. LEDs 7 to 9 stay off.
+
+| Button | Action |
+| --- | --- |
+| UP / DOWN | Brightness up or down, in steps of 10% |
+| B | Back |
+
+The brightness is saved and comes back next time. Like LED PAINT, the light shows
+while this screen is open; the menu's own LED colour cycle takes over after you
+leave.
+
 ## WIFI MAP
 
 1. Hold still for a moment, then walk with the POOM pointing where you walk.
