@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_check.h"
 #include "soc/soc_caps.h"
 #include "ws2812.h"
@@ -37,6 +38,7 @@ static const char *TAG = "ws2812";
 #define WS2812_T1L_US                         (0.35f)
 #define WS2812_RESET_US                       (80.0f)
 #define WS2812_US_PER_SECOND                  (1000000.0f)
+#define WS2812_INIT_LATCH_MS                  (2U)
 
 /**
  * @brief Timing values in RMT ticks.
@@ -326,6 +328,12 @@ esp_err_t ws2812_init(ws2812_strip_t *s, int gpio_num, int led_count, bool is_rg
         ws2812_free_buffers_(s);
         return err;
     }
+
+    /* The first frame after taking the pin can reach the LEDs shifted (seen on a
+     * real POOM: LED 7 lit instead of LED 1). Spend that frame on a dark one and
+     * let it latch, so the caller's first frame starts at LED 1. */
+    (void)ws2812_show(s);
+    vTaskDelay(pdMS_TO_TICKS(WS2812_INIT_LATCH_MS) + 1U);
 
     return ESP_OK;
 }
