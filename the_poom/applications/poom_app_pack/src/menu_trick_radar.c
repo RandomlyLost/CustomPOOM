@@ -10,7 +10,11 @@
  * the direction in which the signal peaks. Devices without a direction yet are drawn as a dotted
  * ring at their estimated distance.
  *
- * Addresses heard on an earlier visit raise the SEEN BEFORE alert when TRICK_SEEN_ENABLED is set.
+ * The LEDs are a signal meter for the selected device, so it can be followed without looking at
+ * the screen: more LEDs mean a stronger signal.
+ *
+ * Addresses heard on an earlier visit raise the SEEN BEFORE alert, which also flashes the LEDs blue,
+ * when TRICK_SEEN_ENABLED is set.
  */
 
 #include "menu_trick.h"
@@ -30,12 +34,14 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "poom_ble_scan.h"
+#include "poom_led_rainbow.h"
 #include "poom_wifi_ctrl.h"
 #include "trick_core.h"
 #include "trick_motion.h"
 #include "trick_seen.h"
 #include "trick_ui.h"
 #include "trick_wifi.h"
+#include "ws2812.h"
 
 #define RADAR_MAX_DEV      (64U)
 #define RADAR_WORK_STACK   (4608U)
@@ -44,6 +50,11 @@
 #define RADAR_STALE_MS     (15000U)
 #define RADAR_SAVE_MS      (60000U)
 #define RADAR_ALERT_MS     (2500U)
+
+#define LED_RESOLUTION     (10 * 1000 * 1000)
+#define LED_BRIGHTNESS     (64U)
+#define LED_FLASH_MS       (250U)    /* half a flash: two flashes a second */
+#define LED_REFRESH_MS     (1000U)   /* repairs a frame that radio activity garbled */
 
 #define RADAR_CX           (27)
 #define RADAR_CY           (31)
@@ -422,9 +433,63 @@ static void draw_alert_(const radar_t *r)
     trick_ui_text(15, 38, line);
 }
 
+/* ---- LED meter ---- */
+
+typedef struct
+{
+    ws2812_strip_t strip;
+    bool ok;
+    uint8_t lit;        /* meter level, kept through an alert */
+    bool blue;          /* what the last frame showed */
+    uint8_t sent;
+    uint32_t sent_ms;   /* 0 = nothing sent yet */
+} leds_t;
+
+static void leds_open_(leds_t *l)
+{
+    (void)memset(l, 0, sizeof(*l));
+    (void)poom_led_rainbow_deinit();
+    l->ok = ws2812_init(&l->strip, PIN_NUM_WS2812, PIN_NUM_LEDS, false, LED_RESOLUTION) == ESP_OK;
+    if(l->ok) ws2812_set_brightness(&l->strip, LED_BRIGHTNESS);
+}
+
+static void leds_close_(leds_t *l)
+{
+    if(l->ok)
+    {
+        ws2812_clear(&l->strip);
+        (void)ws2812_show(&l->strip);
+        ws2812_deinit(&l->strip);
+    }
+    poom_led_rainbow_init();
+}
+
+/* @p alert_age_ms is only used while @p alert is set. */
+static void leds_update_(leds_t *l, bool alert, uint32_t alert_age_ms, uint32_t now)
+{
+    const bool blue = alert && (((alert_age_ms / LED_FLASH_MS) & 1U) == 0U);
+    const uint8_t count = alert ? (blue ? PIN_NUM_LEDS : 0U) : l->lit;
+
+    if(!l->ok) return;
+    if((l->sent_ms != 0U) && (blue == l->blue) && (count == l->sent) && ((now - l->sent_ms) < LED_REFRESH_MS)) return;
+
+    ws2812_clear(&l->strip);
+    for(uint8_t i = 0U; i < count; ++i)
+    {
+        /* Red, yellow, then green as the signal grows. */
+        if(blue) ws2812_set_pixel(&l->strip, i, 0U, 0U, 255U, 0U);
+        else ws2812_set_pixel(&l->strip, i, (i < 6U) ? 255U : 0U, (i < 3U) ? 0U : (i < 6U) ? 160U : 255U, 0U, 0U);
+    }
+    (void)ws2812_show(&l->strip);
+    l->blue = blue;
+    l->sent = count;
+    l->sent_ms = now;
+}
+
 static void radar_task_(void *arg)
 {
     radar_t *r;
+    leds_t leds;
     bool running = true;
     (void)arg;
 
@@ -445,6 +510,7 @@ static void radar_task_(void *arg)
 #endif
     (void)trick_motion_start();
     buzzer_init(PIN_NUM_BUZZER);
+    leds_open_(&leds);
     s_r = r;
     if(xTaskCreate(radar_worker_, "trick_radar", RADAR_WORK_STACK, r, RADAR_WORK_PRIO, NULL) != pdPASS)
     {
@@ -507,12 +573,17 @@ static void radar_task_(void *arg)
         if(r->alert_ms != 0U) draw_alert_(r);
         beep = r->alert_beep;
         r->alert_beep = false;
+        const radar_dev_t *d = (r->sel >= 0) ? &r->dev[r->sel] : NULL;
+        leds.lit = ((d != NULL) && fresh_(d, now)) ? trick_signal_leds(r->kind, d->rssi, PIN_NUM_LEDS, leds.lit) : 0U;
+        const bool alert = r->alert_ms != 0U;
+        const uint32_t alert_age = now - r->alert_ms;
         const bool locked = r->locked;
         const bool wifi = r->kind == TRICK_KIND_WIFI;
         (void)xSemaphoreGive(r->lock);
 
         trick_ui_finish(locked ? "RADAR LOCKED" : "RADAR", wifi ? "WIFI" : "BLUETOOTH", locked ? NULL : "PICK",
                         locked ? "UNLOCK" : "LOCK", locked ? NULL : (wifi ? "BLE" : "WIFI"), "BACK");
+        leds_update_(&leds, alert, alert_age, now);
         if(beep)
         {
             buzzer_tone(1800U, 70U);
@@ -521,6 +592,7 @@ static void radar_task_(void *arg)
     }
 
     trick_ui_message("RADAR", "CLOSING...", "");
+    leds_close_(&leds);
     r->stop = true;
     while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
     s_r = NULL;

@@ -6,13 +6,14 @@ One flash gives you the normal POOM firmware with a new main menu, **THE TRICK**
 | --- | --- |
 | **ESP SDR** | Restarts into ESP-SDR, which turns the ESP32-C5 radio into a receive-only SDR you view on a computer over USB. |
 | **WIFI MAP** | Draws the path you walk and estimates where the Wi-Fi access points are. |
-| **RADAR** | Shows the estimated distance and direction of Wi-Fi access points and Bluetooth LE devices |
+| **RADAR** | Shows the estimated distance and direction of Wi-Fi access points and Bluetooth LE devices. The LEDs fill up as the selected signal gets stronger, and an alert tells when an address was heard on an earlier visit. |
+| **SEEN BEFORE** | Lists the addresses RADAR remembers, and mutes the ones that should not alert, such as your own. |
 | **LED PAINT** | Sets each of the nine LEDs on or off and picks its red, green and blue, one LED at a time. |
 | **FLASHLIGHT** | Lights LEDs 1-6 white; UP and DOWN change the brightness in 10% steps. |
 | **NIGHTLIGHT** | The same as FLASHLIGHT, but red. It keeps its own brightness. |
 | **HEARTBEAT SENSOR** | Feels people move through Wi-Fi sensing (CSI). One router tells that something moves; two to four [zone senders](zone-sender/README.md) (cheap ESP32 boards) also tell roughly where. An HLK-LD2450 radar is an optional add-on. |
 
-How to use the last three, and what they cannot do: [`the_poom/docs/THE_TRICK.md`](the_poom/docs/THE_TRICK.md).
+How to use them, and what they cannot do: [`the_poom/docs/THE_TRICK.md`](the_poom/docs/THE_TRICK.md).
 
 ## Flash it from your Mac
 
@@ -44,7 +45,8 @@ esptool --chip esp32c5 --port /dev/cu.usbmodemXXXX --baud 460800 write-flash @fl
 
 ## SD card (recommended)
 
-WIFI MAP saves its maps in `/trick` on the card.
+WIFI MAP saves its maps, and RADAR the addresses it has heard, in `/trick` on the
+card. Without a card the seen-before alert does not work.
 
 Copy `sd-card/apps/ESP_SDR.bin` to the SD card as `/apps/ESP_SDR.bin`.
 If you later install a game in GAME SLOT, the game replaces ESP SDR; picking

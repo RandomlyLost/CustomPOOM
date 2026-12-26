@@ -30,6 +30,15 @@ typedef enum
 /** Rough indoor distance in metres from signal strength (log-distance model). */
 float trick_distance_m(trick_kind_t kind, uint8_t channel, float rssi_dbm);
 
+/* ---- Signal meter ---- */
+
+/**
+ * How many of @p leds to light for a signal: 1 = barely heard, all = right next to it.
+ * @param shown Number lit now. An LED only goes out once the signal is clearly below its level, so
+ *              a wobbling signal does not make it flicker.
+ */
+uint8_t trick_signal_leds(trick_kind_t kind, float rssi_dbm, uint8_t leds, uint8_t shown);
+
 /* ---- Direction ---- */
 
 #define TRICK_BEARING_BINS   (16U)

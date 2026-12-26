@@ -86,7 +86,8 @@ The following tables follow the `s_apps_*` list order in
 | --- | --- |
 | `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 | `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
-| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
+| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. LEDs show signal strength; alerts on addresses heard before. See [menu_trick_radar.c](src/menu_trick_radar.c). |
+| `SEEN BEFORE` | Lists and mutes the addresses `RADAR` remembers on SD. See [menu_trick_seen.c](src/menu_trick_seen.c). |
 | `LED PAINT` | Per-LED on/off and RGB for the nine WS2812 LEDs. See [menu_trick_leds.c](src/menu_trick_leds.c). |
 | `FLASHLIGHT` | LEDs 1-6 white, UP/DOWN brightness in 10% steps. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
 | `NIGHTLIGHT` | The same light in red, with its own saved brightness. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
@@ -283,6 +284,7 @@ graph TD
     T --> T2[WIFI MAP]
     T --> T3[RADAR]
     T --> T4[HEARTBEAT SENSOR]
+    T --> T5[SEEN BEFORE]
 
     C --> C1[MIDI]
     C --> C2[CONTROL]

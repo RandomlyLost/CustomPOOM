@@ -29,6 +29,41 @@ means the signal did not change enough during the turn, which is common indoors
 where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
 
+### LED signal meter
+
+While RADAR is open, the nine LEDs show how strong the selected device's signal
+is, so you can follow it without watching the screen: one red LED means barely
+heard, then yellow, and all nine up to green mean you are right next to it. They
+go dark when the signal is lost. Lock on the device first: the meter then stays
+on it, and reacts faster for access points.
+
+### Seen-before alert
+
+RADAR remembers the addresses it hears on the SD card, in `/trick/seen.bin`. When
+it hears one that it also heard on an earlier visit, it shows SEEN BEFORE!, beeps
+and flashes all nine LEDs blue for 2.5 seconds. Any button except B hides it
+early. Each address alerts once per visit, and several at once share one alert.
+
+A visit starts when you open RADAR. Reopening it within 10 minutes continues the
+same visit, unless the POOM restarted. Without an SD card nothing is remembered.
+Bluetooth devices that keep changing their address, such as phones, cannot be
+recognised and show CHANGING ADDRESS.
+
+## SEEN BEFORE
+
+Lists the remembered addresses, the most recently heard first, with the number of
+visits. Mute your own router and devices here, or they alert on every visit.
+
+| Button | Action |
+| --- | --- |
+| UP / DOWN | Choose an address |
+| A | Mute it (marked M), or unmute it |
+| RIGHT | Forget all addresses, after a confirmation |
+| B | Back |
+
+The memory holds 4096 addresses. When it is full, the one not heard for longest
+makes room, but muted ones stay.
+
 ## HEARTBEAT SENSOR
 
 Uses Wi-Fi sensing (CSI). The POOM lies still and listens to Wi-Fi transmitters.
@@ -155,10 +190,3 @@ UP / DOWN pick another access point.
 The direction, distance, address-memory and radar-decoding logic has no hardware
 dependencies: see `tests/host/test_trick_core.c` and `test_trick_ld2450.c` for
 the commands that run the tests.
-
-## Switched off: seen-before alert
-
-A RADAR alert for addresses heard on an earlier visit, and a SEEN BEFORE list to
-manage them, are in the source but not in the firmware. RADAR stores no
-addresses. To bring both back, set `TRICK_SEEN_ENABLED` to 1 in
-`applications/poom_app_pack/include/trick_seen.h` and rebuild.

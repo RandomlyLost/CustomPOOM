@@ -16,10 +16,10 @@ extern "C" {
 #endif
 
 /**
- * Set to 1 to bring back the SEEN BEFORE menu entry and the radar's alert. While 0, the radar never
+ * Set to 0 to leave out the SEEN BEFORE menu entry and the radar's alert. The radar then never
  * opens the memory, so no address is stored and every trick_seen_* call does nothing.
  */
-#define TRICK_SEEN_ENABLED (0)
+#define TRICK_SEEN_ENABLED (1)
 
 #define TRICK_SD_DIR "/sdcard/trick"
 

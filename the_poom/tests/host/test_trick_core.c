@@ -153,12 +153,34 @@ static void test_zones_(void)
     CHECK(!trick_same_router(a, b));
 }
 
+static void test_meter_(void)
+{
+    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -110.0f, 9U, 0U) == 1U); /* Heard at all: one LED. */
+    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -30.0f, 9U, 0U) == 9U);
+    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -41.0f, 9U, 0U) == 8U);
+    CHECK(trick_signal_leds(TRICK_KIND_BLE, -49.0f, 9U, 0U) == 9U);
+
+    uint8_t last = 1U;
+    for(float dbm = -100.0f; dbm <= -30.0f; dbm += 1.0f)
+    {
+        const uint8_t lit = trick_signal_leds(TRICK_KIND_WIFI, dbm, 9U, last);
+        CHECK((lit == last) || (lit == last + 1U));
+        last = lit;
+    }
+    CHECK(last == 9U);
+
+    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -41.0f, 9U, 9U) == 9U); /* A small dip does not flicker. */
+    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -42.0f, 9U, 9U) == 8U);
+    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -95.0f, 9U, 9U) == 1U);
+}
+
 int main(void)
 {
     srand(1);
     test_bearing_();
     test_distance_();
     test_seen_();
+    test_meter_();
     test_text_and_addresses_();
     test_zones_();
     printf(s_failed ? "%d checks failed\n" : "trick_core: all checks passed\n", s_failed);

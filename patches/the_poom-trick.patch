@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 4e18bc8..8e032f8 100644
+index 4e18bc8..99f523c 100644
 --- a/README.md
 +++ b/README.md
 @@ -59,7 +59,7 @@ The firmware is split into two main layers:
@@ -20,7 +20,7 @@ index 4e18bc8..8e032f8 100644
  - `SETTINGS`
    Button feedback, firmware update and information, Wi-Fi configuration, and SD file management.
  
-@@ -165,6 +167,20 @@ commented out in the menu source are intentionally not listed. The current
+@@ -165,6 +167,21 @@ commented out in the menu source are intentionally not listed. The current
  | `LUA` | Selects and runs Lua scripts, normally from the SD card. |
  | `EDGE AI` | Runs the configured Edge Impulse model and displays its inference results. |
  
@@ -32,7 +32,8 @@ index 4e18bc8..8e032f8 100644
 +| --- | --- |
 +| `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 +| `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
-+| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
++| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. The LEDs show signal strength, and an alert tells when an address was heard on an earlier visit. |
++| `SEEN BEFORE` | Lists the addresses `RADAR` remembers on the SD card; mute your own devices here. |
 +| `LED PAINT` | Per-LED control of the nine WS2812 LEDs: on/off and red/green/blue for each. |
 +| `FLASHLIGHT` | Lights LEDs 1-6 white; UP/DOWN set brightness in 10% steps. |
 +| `NIGHTLIGHT` | The same as `FLASHLIGHT`, but red, with its own saved brightness. |
@@ -42,10 +43,10 @@ index 4e18bc8..8e032f8 100644
  
  | Application | What it does |
 diff --git a/applications/poom_app_pack/README.md b/applications/poom_app_pack/README.md
-index ba438fb..9d2edd3 100644
+index ba438fb..c75b9fc 100644
 --- a/applications/poom_app_pack/README.md
 +++ b/applications/poom_app_pack/README.md
-@@ -80,6 +80,18 @@ The following tables follow the `s_apps_*` list order in
+@@ -80,6 +80,19 @@ The following tables follow the `s_apps_*` list order in
  | `LUA` | Selects and runs `.lua` scripts from SD. The initial path is `/sdcard/main.lua`. | [menu_lua.c](src/menu_lua.c) |
  | `EDGE AI` | Runs the Edge Impulse integration and shows embedded-model status and results. | [menu_edge_impulse.c](src/menu_edge_impulse.c) |
  
@@ -55,7 +56,8 @@ index ba438fb..9d2edd3 100644
 +| --- | --- |
 +| `ESP SDR` | Restarts into the ESP-SDR image. See [menu_beast_sdr.c](src/menu_beast_sdr.c). |
 +| `WIFI MAP` | Maps access points by counted steps and turns. See [menu_trick_map.c](src/menu_trick_map.c). |
-+| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. See [menu_trick_radar.c](src/menu_trick_radar.c). |
++| `RADAR` | Estimates distance and direction of Wi-Fi and BLE devices. LEDs show signal strength; alerts on addresses heard before. See [menu_trick_radar.c](src/menu_trick_radar.c). |
++| `SEEN BEFORE` | Lists and mutes the addresses `RADAR` remembers on SD. See [menu_trick_seen.c](src/menu_trick_seen.c). |
 +| `LED PAINT` | Per-LED on/off and RGB for the nine WS2812 LEDs. See [menu_trick_leds.c](src/menu_trick_leds.c). |
 +| `FLASHLIGHT` | LEDs 1-6 white, UP/DOWN brightness in 10% steps. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
 +| `NIGHTLIGHT` | The same light in red, with its own saved brightness. See [menu_trick_flashlight.c](src/menu_trick_flashlight.c). |
@@ -64,7 +66,7 @@ index ba438fb..9d2edd3 100644
  ### SETTINGS — Configuration and files
  
  | Menu option | Function | Screen |
-@@ -123,7 +135,7 @@ Each app:
+@@ -123,7 +136,7 @@ Each app:
  
  ## Purpose
  
@@ -73,7 +75,7 @@ index ba438fb..9d2edd3 100644
  - Offer a consistent, small-screen UI pattern (list selection, status screens, simple editors)
  - Encapsulate subsystem lifecycles so apps can be started and stopped safely
  
-@@ -233,7 +245,7 @@ applications/poom_app_pack/
+@@ -233,7 +246,7 @@ applications/poom_app_pack/
  
  ## Menu Structure
  
@@ -82,7 +84,7 @@ index ba438fb..9d2edd3 100644
  The tables above preserve menu order and describe conditional entries.
  
  ```mermaid
-@@ -242,6 +254,7 @@ graph TD
+@@ -242,6 +255,7 @@ graph TD
      A --> C[THE ZEN]
      A --> D[THE GAMER]
      A --> E[THE MAKER]
@@ -90,7 +92,7 @@ index ba438fb..9d2edd3 100644
      A --> F[SETTINGS]
  
      B --> B1[DEAUTH]
-@@ -266,6 +279,11 @@ graph TD
+@@ -266,6 +280,12 @@ graph TD
      B --> B18[OPENTHREAD CLI - conditional]
      B --> B19[CLI ZIGBEE - conditional]
  
@@ -98,11 +100,12 @@ index ba438fb..9d2edd3 100644
 +    T --> T2[WIFI MAP]
 +    T --> T3[RADAR]
 +    T --> T4[HEARTBEAT SENSOR]
++    T --> T5[SEEN BEFORE]
 +
      C --> C1[MIDI]
      C --> C2[CONTROL]
      C --> C3[NFC]
-@@ -630,6 +648,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
+@@ -630,6 +650,7 @@ Firmware version is provided by ESP-IDF `esp_app_desc_t.version` (build-time `PR
    - **THE ZEN**: Creative and control applications
    - **THE GAMER**: Gaming and controller applications
    - **THE MAKER**: Development and prototyping tools
@@ -195,10 +198,10 @@ index 0000000..d7b5703
 +#endif /* MENU_TRICK_H */
 diff --git a/applications/poom_app_pack/include/trick_core.h b/applications/poom_app_pack/include/trick_core.h
 new file mode 100644
-index 0000000..4d2e88d
+index 0000000..3fe72b2
 --- /dev/null
 +++ b/applications/poom_app_pack/include/trick_core.h
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,133 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -230,6 +233,15 @@ index 0000000..4d2e88d
 +
 +/** Rough indoor distance in metres from signal strength (log-distance model). */
 +float trick_distance_m(trick_kind_t kind, uint8_t channel, float rssi_dbm);
++
++/* ---- Signal meter ---- */
++
++/**
++ * How many of @p leds to light for a signal: 1 = barely heard, all = right next to it.
++ * @param shown Number lit now. An LED only goes out once the signal is clearly below its level, so
++ *              a wobbling signal does not make it flicker.
++ */
++uint8_t trick_signal_leds(trick_kind_t kind, float rssi_dbm, uint8_t leds, uint8_t shown);
 +
 +/* ---- Direction ---- */
 +
@@ -453,7 +465,7 @@ index 0000000..22fc109
 +#endif /* TRICK_RADAR_H */
 diff --git a/applications/poom_app_pack/include/trick_seen.h b/applications/poom_app_pack/include/trick_seen.h
 new file mode 100644
-index 0000000..20b7be4
+index 0000000..030321e
 --- /dev/null
 +++ b/applications/poom_app_pack/include/trick_seen.h
 @@ -0,0 +1,54 @@
@@ -475,10 +487,10 @@ index 0000000..20b7be4
 +#endif
 +
 +/**
-+ * Set to 1 to bring back the SEEN BEFORE menu entry and the radar's alert. While 0, the radar never
++ * Set to 0 to leave out the SEEN BEFORE menu entry and the radar's alert. The radar then never
 + * opens the memory, so no address is stored and every trick_seen_* call does nothing.
 + */
-+#define TRICK_SEEN_ENABLED (0)
++#define TRICK_SEEN_ENABLED (1)
 +
 +#define TRICK_SD_DIR "/sdcard/trick"
 +
@@ -2220,10 +2232,10 @@ index 0000000..f1d27da
 +}
 diff --git a/applications/poom_app_pack/src/menu_trick_radar.c b/applications/poom_app_pack/src/menu_trick_radar.c
 new file mode 100644
-index 0000000..4c96a34
+index 0000000..ea2c3f1
 --- /dev/null
 +++ b/applications/poom_app_pack/src/menu_trick_radar.c
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,611 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -2236,7 +2248,11 @@ index 0000000..4c96a34
 + * the direction in which the signal peaks. Devices without a direction yet are drawn as a dotted
 + * ring at their estimated distance.
 + *
-+ * Addresses heard on an earlier visit raise the SEEN BEFORE alert when TRICK_SEEN_ENABLED is set.
++ * The LEDs are a signal meter for the selected device, so it can be followed without looking at
++ * the screen: more LEDs mean a stronger signal.
++ *
++ * Addresses heard on an earlier visit raise the SEEN BEFORE alert, which also flashes the LEDs blue,
++ * when TRICK_SEEN_ENABLED is set.
 + */
 +
 +#include "menu_trick.h"
@@ -2256,12 +2272,14 @@ index 0000000..4c96a34
 +#include "freertos/semphr.h"
 +#include "freertos/task.h"
 +#include "poom_ble_scan.h"
++#include "poom_led_rainbow.h"
 +#include "poom_wifi_ctrl.h"
 +#include "trick_core.h"
 +#include "trick_motion.h"
 +#include "trick_seen.h"
 +#include "trick_ui.h"
 +#include "trick_wifi.h"
++#include "ws2812.h"
 +
 +#define RADAR_MAX_DEV      (64U)
 +#define RADAR_WORK_STACK   (4608U)
@@ -2270,6 +2288,11 @@ index 0000000..4c96a34
 +#define RADAR_STALE_MS     (15000U)
 +#define RADAR_SAVE_MS      (60000U)
 +#define RADAR_ALERT_MS     (2500U)
++
++#define LED_RESOLUTION     (10 * 1000 * 1000)
++#define LED_BRIGHTNESS     (64U)
++#define LED_FLASH_MS       (250U)    /* half a flash: two flashes a second */
++#define LED_REFRESH_MS     (1000U)   /* repairs a frame that radio activity garbled */
 +
 +#define RADAR_CX           (27)
 +#define RADAR_CY           (31)
@@ -2648,9 +2671,63 @@ index 0000000..4c96a34
 +    trick_ui_text(15, 38, line);
 +}
 +
++/* ---- LED meter ---- */
++
++typedef struct
++{
++    ws2812_strip_t strip;
++    bool ok;
++    uint8_t lit;        /* meter level, kept through an alert */
++    bool blue;          /* what the last frame showed */
++    uint8_t sent;
++    uint32_t sent_ms;   /* 0 = nothing sent yet */
++} leds_t;
++
++static void leds_open_(leds_t *l)
++{
++    (void)memset(l, 0, sizeof(*l));
++    (void)poom_led_rainbow_deinit();
++    l->ok = ws2812_init(&l->strip, PIN_NUM_WS2812, PIN_NUM_LEDS, false, LED_RESOLUTION) == ESP_OK;
++    if(l->ok) ws2812_set_brightness(&l->strip, LED_BRIGHTNESS);
++}
++
++static void leds_close_(leds_t *l)
++{
++    if(l->ok)
++    {
++        ws2812_clear(&l->strip);
++        (void)ws2812_show(&l->strip);
++        ws2812_deinit(&l->strip);
++    }
++    poom_led_rainbow_init();
++}
++
++/* @p alert_age_ms is only used while @p alert is set. */
++static void leds_update_(leds_t *l, bool alert, uint32_t alert_age_ms, uint32_t now)
++{
++    const bool blue = alert && (((alert_age_ms / LED_FLASH_MS) & 1U) == 0U);
++    const uint8_t count = alert ? (blue ? PIN_NUM_LEDS : 0U) : l->lit;
++
++    if(!l->ok) return;
++    if((l->sent_ms != 0U) && (blue == l->blue) && (count == l->sent) && ((now - l->sent_ms) < LED_REFRESH_MS)) return;
++
++    ws2812_clear(&l->strip);
++    for(uint8_t i = 0U; i < count; ++i)
++    {
++        /* Red, yellow, then green as the signal grows. */
++        if(blue) ws2812_set_pixel(&l->strip, i, 0U, 0U, 255U, 0U);
++        else ws2812_set_pixel(&l->strip, i, (i < 6U) ? 255U : 0U, (i < 3U) ? 0U : (i < 6U) ? 160U : 255U, 0U, 0U);
++    }
++    (void)ws2812_show(&l->strip);
++    l->blue = blue;
++    l->sent = count;
++    l->sent_ms = now;
++}
++
 +static void radar_task_(void *arg)
 +{
 +    radar_t *r;
++    leds_t leds;
 +    bool running = true;
 +    (void)arg;
 +
@@ -2671,6 +2748,7 @@ index 0000000..4c96a34
 +#endif
 +    (void)trick_motion_start();
 +    buzzer_init(PIN_NUM_BUZZER);
++    leds_open_(&leds);
 +    s_r = r;
 +    if(xTaskCreate(radar_worker_, "trick_radar", RADAR_WORK_STACK, r, RADAR_WORK_PRIO, NULL) != pdPASS)
 +    {
@@ -2733,12 +2811,17 @@ index 0000000..4c96a34
 +        if(r->alert_ms != 0U) draw_alert_(r);
 +        beep = r->alert_beep;
 +        r->alert_beep = false;
++        const radar_dev_t *d = (r->sel >= 0) ? &r->dev[r->sel] : NULL;
++        leds.lit = ((d != NULL) && fresh_(d, now)) ? trick_signal_leds(r->kind, d->rssi, PIN_NUM_LEDS, leds.lit) : 0U;
++        const bool alert = r->alert_ms != 0U;
++        const uint32_t alert_age = now - r->alert_ms;
 +        const bool locked = r->locked;
 +        const bool wifi = r->kind == TRICK_KIND_WIFI;
 +        (void)xSemaphoreGive(r->lock);
 +
 +        trick_ui_finish(locked ? "RADAR LOCKED" : "RADAR", wifi ? "WIFI" : "BLUETOOTH", locked ? NULL : "PICK",
 +                        locked ? "UNLOCK" : "LOCK", locked ? NULL : (wifi ? "BLE" : "WIFI"), "BACK");
++        leds_update_(&leds, alert, alert_age, now);
 +        if(beep)
 +        {
 +            buzzer_tone(1800U, 70U);
@@ -2747,6 +2830,7 @@ index 0000000..4c96a34
 +    }
 +
 +    trick_ui_message("RADAR", "CLOSING...", "");
++    leds_close_(&leds);
 +    r->stop = true;
 +    while(!r->worker_done) vTaskDelay(pdMS_TO_TICKS(20U));
 +    s_r = NULL;
@@ -2896,10 +2980,10 @@ index 0000000..0e0dd62
 +}
 diff --git a/applications/poom_app_pack/src/trick_core.c b/applications/poom_app_pack/src/trick_core.c
 new file mode 100644
-index 0000000..49a1bc5
+index 0000000..8370d05
 --- /dev/null
 +++ b/applications/poom_app_pack/src/trick_core.c
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,232 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -2916,6 +3000,12 @@ index 0000000..49a1bc5
 +/* Peak-to-mean swing (dB) that body shadowing must produce, and how far it must exceed noise. */
 +#define TRICK_FIT_MIN_SWING_DB (1.5f)
 +#define TRICK_FIT_MIN_SIGMA    (3.0f)
++
++/* Signal meter: the weakest useful signal, and the strength that lights every LED. */
++#define TRICK_METER_FLOOR_DBM     (-95.0f)
++#define TRICK_METER_FULL_WIFI_DBM (-40.0f)
++#define TRICK_METER_FULL_BLE_DBM  (-50.0f)
++#define TRICK_METER_HOLD_DB       (1.5f)
 +
 +float trick_distance_m(trick_kind_t kind, uint8_t channel, float rssi_dbm)
 +{
@@ -3013,6 +3103,23 @@ index 0000000..49a1bc5
 +
 +    *out_deg = trick_wrap360(atan2f(kb, ka) * 180.0f / TRICK_PI_F);
 +    return true;
++}
++
++uint8_t trick_signal_leds(trick_kind_t kind, float rssi_dbm, uint8_t leds, uint8_t shown)
++{
++    /* Bluetooth devices transmit more weakly, so they read lower at the same distance. */
++    const float full = (kind == TRICK_KIND_BLE) ? TRICK_METER_FULL_BLE_DBM : TRICK_METER_FULL_WIFI_DBM;
++    uint8_t lit = 1U;
++
++    if(leds < 2U) return leds;
++    const float step = (full - TRICK_METER_FLOOR_DBM) / (float)(leds - 1U);
++    for(uint8_t i = 1U; i < leds; ++i)
++    {
++        const float hold = (i < shown) ? TRICK_METER_HOLD_DB : 0.0f;
++        if(rssi_dbm < (TRICK_METER_FLOOR_DBM + ((float)i * step) - hold)) break;
++        ++lit;
++    }
++    return lit;
 +}
 +
 +bool trick_ble_addr_rotates(bool is_random, const uint8_t addr[6])
@@ -4638,10 +4745,10 @@ index a4c701e..e285f9a 100644
      }
 diff --git a/docs/THE_TRICK.md b/docs/THE_TRICK.md
 new file mode 100644
-index 0000000..5139844
+index 0000000..96f334b
 --- /dev/null
 +++ b/docs/THE_TRICK.md
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,192 @@
 +# THE TRICK
 +
 +ESP SDR has its own page: [TRICK_ESP_SDR.md](TRICK_ESP_SDR.md).
@@ -4672,6 +4779,41 @@ index 0000000..5139844
 +means the signal did not change enough during the turn, which is common indoors
 +where signals bounce. Directions expire after 45 seconds. Bluetooth Classic
 +devices are not shown: the ESP32-C5 has no Bluetooth Classic radio.
++
++### LED signal meter
++
++While RADAR is open, the nine LEDs show how strong the selected device's signal
++is, so you can follow it without watching the screen: one red LED means barely
++heard, then yellow, and all nine up to green mean you are right next to it. They
++go dark when the signal is lost. Lock on the device first: the meter then stays
++on it, and reacts faster for access points.
++
++### Seen-before alert
++
++RADAR remembers the addresses it hears on the SD card, in `/trick/seen.bin`. When
++it hears one that it also heard on an earlier visit, it shows SEEN BEFORE!, beeps
++and flashes all nine LEDs blue for 2.5 seconds. Any button except B hides it
++early. Each address alerts once per visit, and several at once share one alert.
++
++A visit starts when you open RADAR. Reopening it within 10 minutes continues the
++same visit, unless the POOM restarted. Without an SD card nothing is remembered.
++Bluetooth devices that keep changing their address, such as phones, cannot be
++recognised and show CHANGING ADDRESS.
++
++## SEEN BEFORE
++
++Lists the remembered addresses, the most recently heard first, with the number of
++visits. Mute your own router and devices here, or they alert on every visit.
++
++| Button | Action |
++| --- | --- |
++| UP / DOWN | Choose an address |
++| A | Mute it (marked M), or unmute it |
++| RIGHT | Forget all addresses, after a confirmation |
++| B | Back |
++
++The memory holds 4096 addresses. When it is full, the one not heard for longest
++makes room, but muted ones stay.
 +
 +## HEARTBEAT SENSOR
 +
@@ -4799,13 +4941,6 @@ index 0000000..5139844
 +The direction, distance, address-memory and radar-decoding logic has no hardware
 +dependencies: see `tests/host/test_trick_core.c` and `test_trick_ld2450.c` for
 +the commands that run the tests.
-+
-+## Switched off: seen-before alert
-+
-+A RADAR alert for addresses heard on an earlier visit, and a SEEN BEFORE list to
-+manage them, are in the source but not in the firmware. RADAR stores no
-+addresses. To bring both back, set `TRICK_SEEN_ENABLED` to 1 in
-+`applications/poom_app_pack/include/trick_seen.h` and rebuild.
 diff --git a/docs/TRICK_ESP_SDR.md b/docs/TRICK_ESP_SDR.md
 new file mode 100644
 index 0000000..cccb6d1
@@ -5274,10 +5409,10 @@ index 79ce1bb..bf57ef6 100644
  }
 diff --git a/tests/host/test_trick_core.c b/tests/host/test_trick_core.c
 new file mode 100644
-index 0000000..dbb8d82
+index 0000000..3566349
 --- /dev/null
 +++ b/tests/host/test_trick_core.c
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,188 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 THE POOM
 +
@@ -5433,12 +5568,34 @@ index 0000000..dbb8d82
 +    CHECK(!trick_same_router(a, b));
 +}
 +
++static void test_meter_(void)
++{
++    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -110.0f, 9U, 0U) == 1U); /* Heard at all: one LED. */
++    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -30.0f, 9U, 0U) == 9U);
++    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -41.0f, 9U, 0U) == 8U);
++    CHECK(trick_signal_leds(TRICK_KIND_BLE, -49.0f, 9U, 0U) == 9U);
++
++    uint8_t last = 1U;
++    for(float dbm = -100.0f; dbm <= -30.0f; dbm += 1.0f)
++    {
++        const uint8_t lit = trick_signal_leds(TRICK_KIND_WIFI, dbm, 9U, last);
++        CHECK((lit == last) || (lit == last + 1U));
++        last = lit;
++    }
++    CHECK(last == 9U);
++
++    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -41.0f, 9U, 9U) == 9U); /* A small dip does not flicker. */
++    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -42.0f, 9U, 9U) == 8U);
++    CHECK(trick_signal_leds(TRICK_KIND_WIFI, -95.0f, 9U, 9U) == 1U);
++}
++
 +int main(void)
 +{
 +    srand(1);
 +    test_bearing_();
 +    test_distance_();
 +    test_seen_();
++    test_meter_();
 +    test_text_and_addresses_();
 +    test_zones_();
 +    printf(s_failed ? "%d checks failed\n" : "trick_core: all checks passed\n", s_failed);
