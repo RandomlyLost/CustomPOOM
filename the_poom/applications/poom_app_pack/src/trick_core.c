@@ -15,6 +15,12 @@
 #define TRICK_FIT_MIN_SWING_DB (1.5f)
 #define TRICK_FIT_MIN_SIGMA    (3.0f)
 
+/* Signal meter: the weakest useful signal, and the strength that lights every LED. */
+#define TRICK_METER_FLOOR_DBM     (-95.0f)
+#define TRICK_METER_FULL_WIFI_DBM (-40.0f)
+#define TRICK_METER_FULL_BLE_DBM  (-50.0f)
+#define TRICK_METER_HOLD_DB       (1.5f)
+
 float trick_distance_m(trick_kind_t kind, uint8_t channel, float rssi_dbm)
 {
     /* Typical signal at 1 m and indoor path-loss exponent 2.7. Walls and transmit power shift
@@ -111,6 +117,23 @@ bool trick_bearing_fit(const trick_bearing_t *b, uint32_t now_s, float *out_deg)
 
     *out_deg = trick_wrap360(atan2f(kb, ka) * 180.0f / TRICK_PI_F);
     return true;
+}
+
+uint8_t trick_signal_leds(trick_kind_t kind, float rssi_dbm, uint8_t leds, uint8_t shown)
+{
+    /* Bluetooth devices transmit more weakly, so they read lower at the same distance. */
+    const float full = (kind == TRICK_KIND_BLE) ? TRICK_METER_FULL_BLE_DBM : TRICK_METER_FULL_WIFI_DBM;
+    uint8_t lit = 1U;
+
+    if(leds < 2U) return leds;
+    const float step = (full - TRICK_METER_FLOOR_DBM) / (float)(leds - 1U);
+    for(uint8_t i = 1U; i < leds; ++i)
+    {
+        const float hold = (i < shown) ? TRICK_METER_HOLD_DB : 0.0f;
+        if(rssi_dbm < (TRICK_METER_FLOOR_DBM + ((float)i * step) - hold)) break;
+        ++lit;
+    }
+    return lit;
 }
 
 bool trick_ble_addr_rotates(bool is_random, const uint8_t addr[6])

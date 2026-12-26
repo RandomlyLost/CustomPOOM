@@ -175,7 +175,8 @@ See [docs/THE_TRICK.md](docs/THE_TRICK.md).
 | --- | --- |
 | `ESP SDR` | Restarts into the ESP-SDR receiver image. See [docs/TRICK_ESP_SDR.md](docs/TRICK_ESP_SDR.md). |
 | `WIFI MAP` | Draws the path you walk and estimates where access points are, using the motion sensor. |
-| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. |
+| `RADAR` | Estimates the distance and direction of Wi-Fi access points and BLE devices. The LEDs show signal strength, and an alert tells when an address was heard on an earlier visit. |
+| `SEEN BEFORE` | Lists the addresses `RADAR` remembers on the SD card; mute your own devices here. |
 | `LED PAINT` | Per-LED control of the nine WS2812 LEDs: on/off and red/green/blue for each. |
 | `FLASHLIGHT` | Lights LEDs 1-6 white; UP/DOWN set brightness in 10% steps. |
 | `NIGHTLIGHT` | The same as `FLASHLIGHT`, but red, with its own saved brightness. |
